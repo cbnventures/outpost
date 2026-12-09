@@ -545,9 +545,7 @@
       "bundles": [
         "nova"
       ],
-      "patterns": [
-        "graphify-out/"
-      ]
+      "patterns": []
     },
     "./.dockerignore": {
       "bundles": [
@@ -557,8 +555,7 @@
         ".changelog",
         "apps/docs",
         "assets",
-        "conventions",
-        "graphify-out"
+        "conventions"
       ]
     }
   },
@@ -611,6 +608,11 @@
         "enabled": true
       }
     },
+    "github-action": {
+      "sync-identity": {
+        "enabled": true
+      }
+    },
     "license": {
       "update-copyright": {
         "enabled": true
@@ -634,10 +636,18 @@
             "thumbnailDatabase": true
           }
         }
+      },
+      "sync-versions": {
+        "enabled": true
       }
     },
     "nova-config": {
       "normalize-order": {
+        "enabled": true
+      }
+    },
+    "pfsense": {
+      "sync-identity": {
         "enabled": true
       }
     },
@@ -660,6 +670,11 @@
     },
     "tsconfig": {
       "sync-references": {
+        "enabled": true
+      }
+    },
+    "xcodegen": {
+      "exclude-agent-folders": {
         "enabled": true
       }
     },
@@ -985,11 +1000,14 @@
         "outpost-app-server",
         "outpost-package-updater",
         "outpost-package-registry",
-        "outpost-package-docker-engine"
+        "outpost-package-docker-engine",
+        "outpost-project",
+        "outpost-docs",
+        "outpost-tool-docker"
       ]
     },
     "coverage": {
-      "minimum": 55
+      "minimum": 75
     },
     "lockStepVersioning": true,
     "runWorkspaces": {

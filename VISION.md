@@ -1,14 +1,29 @@
 # VISION.md
 
+<!--
+VISION.md records the durable product intent behind the repository. Describe why the project
+exists, what it should become, and the boundaries that should continue to guide it. Current
+repository mechanics, commands, and implementation rules belong in PROJECT_RULES.md.
+
+Keep the top-level sections below in this order. If important vision material does not fit any
+canonical section, add a descriptive third-level heading under "Additional Vision Notes" rather
+than creating another second-level section. Do not hard-code tool, dependency, platform, or
+release versions; point to their authoritative manifests or configuration when relevant.
+
+Follow the "Vision and Project Rules" section of conventions/nova.md: write no counts, leave
+history and shipped roadmap items to git and the changelog, and keep this guide comment under any
+section that has no content yet instead of writing filler.
+-->
+
 ## Purpose
-
-### Problem Statement
-
-Self-hosters run dozens of containers that need to stay on current images for security fixes and features. Watchtower became the default answer, but it is no longer actively maintained, runs as root, and its recreate logic has known gaps: anonymous volumes can come back empty, environment defaults from the old image get frozen into the new container, and a broken update leaves the service down with no automatic recovery. Updating by hand does not scale, and full orchestrators are overkill for a single Docker host.
 
 ### Origin
 
 Outpost was built by CBN Ventures as a maintained, security-conscious replacement for Watchtower, using the same Nova monorepo and s6-overlay image layout as the other CBN Ventures Docker images.
+
+### Problem Statement
+
+Self-hosters run dozens of containers that need to stay on current images for security fixes and features. Watchtower became the default answer, but it is no longer actively maintained, runs as root, and its recreate logic has known gaps: anonymous volumes can come back empty, environment defaults from the old image get frozen into the new container, and a broken update leaves the service down with no automatic recovery. Updating by hand does not scale, and full orchestrators are overkill for a single Docker host.
 
 ### Target Audience
 
@@ -22,13 +37,37 @@ Outpost watches registries on a schedule and recreates containers on new images 
 
 ## Product Direction
 
-Outpost targets a single Docker host through the local socket. Swarm services, Kubernetes, and remote multi-host fleets are out of scope. Outpost updates its own container too, last in each check: a short-lived helper container swaps it and puts the old one back if the new one fails.
+### Principles
+
+<!-- List the durable product beliefs and trade-offs that should guide future decisions. -->
+
+### Scope
+
+Outpost targets a single Docker host through the local socket. It updates its own container too, last in each check: a short-lived helper container swaps it and puts the old one back if the new one fails.
+
+### Explicit Non-Goals
+
+- **Swarm services, Kubernetes, and remote multi-host fleets** — Out of scope; Outpost manages one Docker host through its local socket.
 
 ## Product Design
 
-Update behavior is configured with environment variables, so a Compose file describes how an instance updates; the account, access tokens, and notification destinations are set up on the dashboard. Each cycle checks containers one at a time in dependency order, compares the registry digest before pulling, and records one result per container in a report that feeds notifications, the status endpoint, and Prometheus metrics.
+### Core Capabilities
+
+Each cycle checks containers one at a time in dependency order, compares the registry digest before pulling, and records one result per container in a report that feeds notifications, the status endpoint, and Prometheus metrics. A check cycle only asks registries for new digests; an update cycle also pulls and recreates. An image that was rolled back is held until a newer one appears.
+
+### User Experience
+
+A Compose file describes the Outpost container. Everything else (update behavior such as the schedule, label mode, monitor-only mode, cleanup, and replacement timing, plus the account, access tokens, notification destinations, and private registry sign-ins) is set up on the dashboard.
+
+### Domain Model
+
+<!-- Define the durable entities, relationships, states, or concepts that shape the product. Use a diagram or table when it improves clarity. -->
 
 ## Positioning
+
+### Alternatives
+
+<!-- Identify realistic alternatives, including doing nothing or using a manual workflow. State what each alternative does well. -->
 
 ### Differentiators
 
@@ -43,9 +82,23 @@ Update behavior is configured with environment variables, so a Compose file desc
 
 ## Risks and Future
 
+### Risks
+
 - Docker credential helpers (`credsStore`) and `config.json` aren't read; private registry sign-ins are added on the dashboard's Settings page.
-- Containers sharing another container's network namespace (`network_mode: container:…`) are skipped for now.
+- Containers sharing another container's network namespace (`network_mode: container:…`) are skipped.
 - Some registries rate-limit anonymous digest lookups; credentials raise those limits.
+
+### Open Questions
+
+<!-- Record unresolved product decisions. Remove an entry after its answer is incorporated into the appropriate canonical section. -->
+
+### Roadmap
+
+<!-- Describe the sequence of outcomes the project should pursue without hard-coding release numbers or dates. Remove an outcome once it ships and describe it in the canonical section that now owns it. -->
+
+### Success Criteria
+
+<!-- Describe the observable outcomes that would indicate the project is succeeding or failing. -->
 
 ## Marketing Copy
 
@@ -67,21 +120,32 @@ Outpost is a self-hosted container updater for Docker and a modern Watchtower re
 - **Notifications** — Alerts in ntfy, ntfy-reverse-proxy, Telegram, Discord, Slack, Gotify, Pushover, Matrix, email, Apprise, or a webhook when containers are updated, new images are found, or an update fails.
 - **Web dashboard** — See every container's status, run a check for everything or one container, and browse the last 50 checks.
 - **HTTP API and metrics** — Trigger updates, read the last report, and scrape Prometheus metrics with a bearer token.
-- **Non-root appliance** — s6-overlay image on Debian trixie slim; runs as PUID/PGID.
+- **Non-root appliance** — s6-overlay image on Debian slim; runs as PUID/PGID.
+
+### Voice
+
+<!-- Record words, phrases, claims, or tones that product and documentation copy should use or avoid. -->
 
 ## Glossary
 
-| Term          | Definition                                                                                                     |
-|---------------|----------------------------------------------------------------------------------------------------------------|
-| Cycle         | One pass over all selected containers, started by the schedule or the API, producing one report.               |
-| Report        | The per-container results of a cycle: updated, available, up-to-date, skipped, rolled-back, or failed.         |
-| Label mode    | `opt-out` updates every container unless labeled off; `opt-in` updates only containers labeled on.             |
-| Monitor-only  | Report available updates without recreating containers, globally or per container.                             |
-| Remote digest | The manifest digest the registry reports for an image tag, compared with the digest of the running image.      |
-| Recreation    | Stopping a container, starting an identical one on the new image, and removing the old one once the new is up. |
-| Rollback      | Removing a failed replacement and restarting the previous container under its original name.                   |
-| Settle period | How long a container without a healthcheck must keep running before an update counts as successful.            |
+| Term          | Definition                                                                                                                   |
+|---------------|------------------------------------------------------------------------------------------------------------------------------|
+| Cycle         | One pass over the selected containers, started by the schedule, the API, or the dashboard, producing one report.             |
+| Check         | A cycle that only compares registry digests; it never pulls or changes Docker state.                                         |
+| Update        | A cycle that pulls new images and recreates containers.                                                                      |
+| Report        | The per-container results of a cycle: updated, available, held, up-to-date, skipped, rolled-back, kept-unhealthy, or failed. |
+| Label mode    | `opt-out` updates every container unless labeled off; `opt-in` updates only containers labeled on.                           |
+| Monitor-only  | Report available updates without recreating containers, globally or per container.                                           |
+| Remote digest | The manifest digest the registry reports for an image tag, compared with the digest of the running image.                    |
+| Recreation    | Stopping a container, starting an identical one on the new image, and removing the old one once the new is up.               |
+| Rollback      | Removing a failed replacement and restarting the previous container under its original name.                                 |
+| Held          | An image that was rolled back; Outpost skips it until a newer image appears or an update runs with rollback disabled.        |
+| Settle period | How long a container without a healthcheck must keep running before an update counts as successful.                          |
 
 ## Additional Vision Notes
 
-No additional vision notes are currently documented.
+<!--
+Place genuinely project-specific vision material here under descriptive third-level headings.
+Do not create additional second-level sections. Prefer a canonical section above whenever one
+fits, and do not use this section as a duplicate backlog or implementation log.
+-->

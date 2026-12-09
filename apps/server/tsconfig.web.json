@@ -20,8 +20,10 @@
     ]
   },
   "include": [
+    "./src/tests/web/**/*.ts",
     "./src/web/**/*.ts",
     "./src/web/**/*.tsx",
+    "./src/types/tests/web/**/*.d.ts",
     "./src/types/web/**/*.d.ts"
   ]
 }

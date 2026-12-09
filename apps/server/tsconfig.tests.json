@@ -17,7 +17,7 @@
     ]
   },
   "exclude": [
-    "./src/web/**/*.test.ts"
+    "./src/tests/web/**/*.test.ts"
   ],
   "include": [
     "./src/**/*.test.ts",
