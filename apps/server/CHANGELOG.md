@@ -1,5 +1,11 @@
 # outpost-app-server
 
+## 1.2.5 - 2026-12-12
+
+### UPDATED
+- Direct dependency `glob` (15.0.3) in the documentation workspace for security updates.
+- Nova and Docusaurus preset to 0.62.1, refreshing documentation conventions.
+
 ## 1.2.4 - 2026-12-09
 
 ### UPDATED
