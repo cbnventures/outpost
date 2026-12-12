@@ -204,6 +204,8 @@ export type Shared_Dependencies_RememberImageConfig = (imageId: string, config: 
 
 export type Shared_Dependencies_PruneImageConfigs = () => Promise<void>;
 
+export type Shared_Dependencies_LogWarn = (message: string) => void;
+
 export type Shared_Dependencies = {
   engine: Shared_Dependencies_Engine;
   fetchFunction: Shared_Dependencies_FetchFunction;
@@ -217,6 +219,7 @@ export type Shared_Dependencies = {
   rememberImageConfig?: Shared_Dependencies_RememberImageConfig;
   pruneImageConfigs?: Shared_Dependencies_PruneImageConfigs;
   updateSelf?: Shared_Dependencies_UpdateSelf;
+  logWarn?: Shared_Dependencies_LogWarn;
 };
 
 /**

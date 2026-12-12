@@ -154,7 +154,7 @@ The generated `server` service then calls Outpost's `apps/server/docker/start-se
 
 The updater process therefore runs as `PUID` and `PGID`, never as root, and `PGID` doesn't need to match the host's `docker` group. The service is critical, so an unexpected exit stops the container instead of leaving it running without Outpost.
 
-The generated healthcheck requires every supervised service to be up and `GET /health` to answer `200` on port `22601`. It runs every 30 seconds with a 5-second timeout, 30-second start period, and three retries; the s6 stop limits keep shutdown within Docker's default 10 seconds.
+The generated healthcheck requires every supervised service to be up and `GET /health` to answer `200` on port `22601`. It runs every 30 seconds with a 10-second timeout, 810-second start period, and three retries (15 minutes of total startup grace); the s6 stop limits keep shutdown within Docker's default 10 seconds.
 
 Both Nova's shell helpers and Outpost's logger write one plain line per fact as `<ISO UTC time> <LEVEL> <component>: <message>`. The runtime never emits JSON logs.
 

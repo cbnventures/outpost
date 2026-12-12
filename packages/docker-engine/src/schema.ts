@@ -100,6 +100,13 @@ export const containerInspectSchema = z.looseObject({
     ExitCode: z.number().int().optional(),
     Health: z.looseObject({
       Status: z.string(),
+      FailingStreak: z.number().int().nonnegative().optional(),
+      Log: z.array(z.looseObject({
+        Start: z.string().optional(),
+        End: z.string().optional(),
+        ExitCode: z.number().int().optional(),
+        Output: z.string().optional(),
+      })).nullable().optional(),
     }).nullable().optional(),
   }),
   RestartCount: z.number().int().nonnegative().optional(),

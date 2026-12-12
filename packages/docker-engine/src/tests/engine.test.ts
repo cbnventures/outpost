@@ -25,6 +25,8 @@ import type {
   Tests_Engine_Engine_FailsCleanlyWhenATcpDockerHostOnTheDefaultPortIsNotListening_DefaultPortEngine,
   Tests_Engine_Engine_ListsAllContainersWhenRequested_Containers,
   Tests_Engine_Engine_ListsStoppedContainersByLabel_Containers,
+  Tests_Engine_Engine_ParsesContainerHealthLogsAndFailingStreak_Health,
+  Tests_Engine_Engine_ParsesContainerHealthLogsAndFailingStreak_Inspected,
   Tests_Engine_Engine_ReadsTheExitCodeOfAStoppedContainer_Inspected,
   Tests_Engine_Engine_ReportsDaemonErrorMessages_Request,
   Tests_Engine_Engine_Server,
@@ -129,6 +131,35 @@ const server: Tests_Engine_Engine_Server = createServer((request, response) => {
     return;
   }
 
+  if (request.url === '/containers/unhealthy/json') {
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+
+    response.end(JSON.stringify({
+      Id: 'unhealthy',
+      Name: '/web',
+      Image: 'sha256:new',
+      Config: {},
+      HostConfig: {},
+      NetworkSettings: {},
+      State: {
+        Running: true,
+        Status: 'running',
+        Health: {
+          Status: 'unhealthy',
+          FailingStreak: 3,
+          Log: [{
+            Start: '2026-10-24T00:00:00Z',
+            End: '2026-10-24T00:00:01Z',
+            ExitCode: 1,
+            Output: 'curl: (7) Failed to connect\n',
+          }],
+        },
+      },
+    }));
+
+    return;
+  }
+
   if (request.url === '/containers/missing/json') {
     response.writeHead(404, { 'Content-Type': 'application/json' });
 
@@ -215,6 +246,24 @@ describe('engine', () => {
     const inspected: Tests_Engine_Engine_ReadsTheExitCodeOfAStoppedContainer_Inspected = await engine.inspectContainer('helper');
 
     expect(inspected['State']['ExitCode']).toBe(1);
+
+    return;
+  });
+
+  it('parses container health logs and failing streak', async () => {
+    const inspected: Tests_Engine_Engine_ParsesContainerHealthLogsAndFailingStreak_Inspected = await engine.inspectContainer('unhealthy');
+    const health: Tests_Engine_Engine_ParsesContainerHealthLogsAndFailingStreak_Health = inspected['State']['Health'];
+
+    expect(health).toStrictEqual({
+      Status: 'unhealthy',
+      FailingStreak: 3,
+      Log: [{
+        Start: '2026-10-24T00:00:00Z',
+        End: '2026-10-24T00:00:01Z',
+        ExitCode: 1,
+        Output: 'curl: (7) Failed to connect\n',
+      }],
+    });
 
     return;
   });

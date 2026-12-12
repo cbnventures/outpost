@@ -10,6 +10,12 @@ import { recreateContainer } from '../recreate.js';
 import type {
   Tests_Recreate_CreateDependencies_Returns,
   Tests_Recreate_InspectContainer,
+  Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Container,
+  Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_CurrentTime,
+  Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Dependencies,
+  Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Events,
+  Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Outcome,
+  Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Replacement,
   Tests_Recreate_RecreateContainer_FailsBeforeStoppingWhenTheReservedNameExists_Dependencies,
   Tests_Recreate_RecreateContainer_FailsBeforeStoppingWhenTheReservedNameExists_Leftover,
   Tests_Recreate_RecreateContainer_FailsBeforeStoppingWhenTheReservedNameExists_Outcome,
@@ -18,6 +24,16 @@ import type {
   Tests_Recreate_RecreateContainer_FreesTheReservedNameForTheNextUpdate_FirstOutcome,
   Tests_Recreate_RecreateContainer_FreesTheReservedNameForTheNextUpdate_Replacement,
   Tests_Recreate_RecreateContainer_FreesTheReservedNameForTheNextUpdate_SecondOutcome,
+  Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Container,
+  Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Dependencies,
+  Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Events,
+  Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Outcome,
+  Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Replacement,
+  Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Container,
+  Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Dependencies,
+  Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Events,
+  Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Outcome,
+  Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Replacement,
 } from '../types/tests/recreate.test.d.ts';
 
 /**
@@ -203,6 +219,296 @@ describe('recreateContainer', () => {
     expect(dependencies['engine']['removeContainer']).not.toHaveBeenCalled();
 
     expect(dependencies['engine']['createContainer']).not.toHaveBeenCalled();
+
+    return;
+  });
+
+  it('logs the last healthcheck entry before removing an unhealthy replacement', async () => {
+    const events: Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Events = [];
+    const dependencies: Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Dependencies = {
+      ...createDependencies(),
+      logWarn: (message) => {
+        events.push(`log:${message}`);
+
+        return;
+      },
+    };
+    const container: Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Container = {
+      Id: 'old-id',
+      Name: '/web',
+      Image: 'sha256:old',
+      Config: { Image: 'nginx:1' },
+      HostConfig: { NetworkMode: 'bridge' },
+      NetworkSettings: { Networks: { bridge: {} } },
+      Mounts: [],
+      State: {
+        Running: true,
+        Status: 'running',
+      },
+    };
+    const replacement: Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Replacement = {
+      ...container,
+      Id: 'new-id',
+      Image: 'sha256:new',
+      Config: { Image: 'nginx:2' },
+      State: {
+        Health: {
+          Status: 'unhealthy',
+          FailingStreak: 3,
+          Log: [
+            {
+              ExitCode: 0,
+              Output: 'healthy earlier',
+            },
+            {
+              ExitCode: 1,
+              Output: [
+                '  curl: (7) Failed to connect',
+                'line two  ',
+              ].join('\n'),
+            },
+          ],
+        },
+        Running: true,
+        Status: 'running',
+      },
+    };
+
+    dependencies['engine']['removeContainer'].mockImplementation(async (id) => {
+      events.push(`remove:${id}`);
+
+      return;
+    });
+
+    dependencies['engine']['inspectContainer']
+      .mockRejectedValueOnce(new Error('Docker Engine API returned HTTP 404: No such container: web-outpost-previous'))
+      .mockResolvedValueOnce({
+        ...replacement,
+        State: {
+          Running: false,
+          Status: 'created',
+        },
+      })
+      .mockResolvedValueOnce(replacement);
+
+    const outcome: Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Outcome = await recreateContainer(container, undefined, 'nginx:2', {
+      healthTimeoutSeconds: 30,
+      settleSeconds: 2,
+      stopTimeoutSeconds: 10,
+    }, dependencies);
+
+    expect(outcome['status']).toBe('rolled-back');
+
+    expect(outcome['detail']).toContain('last health check exit code 1');
+
+    expect(outcome['detail']).not.toContain('curl: (7)');
+
+    expect(outcome['detail']).not.toContain('line two');
+
+    expect(events).toHaveLength(2);
+
+    expect(events[0]).toContain('log:');
+
+    expect(events[0]).toContain('web');
+
+    expect(events[0]).toContain('new-id');
+
+    expect(events[0]).toContain('last health check exit code 1: curl: (7) Failed to connect line two');
+
+    expect(events[1]).toBe('remove:new-id');
+
+    return;
+  });
+
+  it('caps long healthcheck output and logs it on health timeout before rollback', async () => {
+    const events: Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Events = [];
+    let currentTime: Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_CurrentTime = Date.parse('2026-10-24T00:00:00.000Z');
+    const dependencies: Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Dependencies = {
+      ...createDependencies(),
+      now: () => new Date(currentTime),
+      sleep: vi.fn(async (milliseconds) => {
+        currentTime += milliseconds;
+
+        return;
+      }),
+      logWarn: (message) => {
+        events.push(`log:${message}`);
+
+        return;
+      },
+    };
+    const container: Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Container = {
+      Id: 'old-id',
+      Name: '/web',
+      Image: 'sha256:old',
+      Config: { Image: 'nginx:1' },
+      HostConfig: { NetworkMode: 'bridge' },
+      NetworkSettings: { Networks: { bridge: {} } },
+      Mounts: [],
+      State: {
+        Running: true,
+        Status: 'running',
+      },
+    };
+    const replacement: Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Replacement = {
+      ...container,
+      Id: 'new-id',
+      Image: 'sha256:new',
+      Config: {
+        Healthcheck: {
+          Interval: 5_000_000_000,
+          StartPeriod: 5_000_000_000,
+        },
+        Image: 'nginx:2',
+      },
+      State: {
+        Health: {
+          Status: 'starting',
+          FailingStreak: 2,
+          Log: [{
+            ExitCode: 28,
+            Output: 'x'.repeat(400),
+          }],
+        },
+        Running: true,
+        Status: 'running',
+      },
+    };
+
+    dependencies['engine']['removeContainer'].mockImplementation(async (id) => {
+      events.push(`remove:${id}`);
+
+      return;
+    });
+
+    dependencies['engine']['inspectContainer']
+      .mockRejectedValueOnce(new Error('Docker Engine API returned HTTP 404: No such container: web-outpost-previous'))
+      .mockResolvedValueOnce({
+        ...replacement,
+        State: {
+          Running: false,
+          Status: 'created',
+        },
+      })
+      .mockResolvedValue(replacement);
+
+    const outcome: Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Outcome = await recreateContainer(container, undefined, 'nginx:2', {
+      healthTimeoutSeconds: 30,
+      settleSeconds: 2,
+      stopTimeoutSeconds: 10,
+    }, dependencies);
+
+    expect(outcome['status']).toBe('rolled-back');
+
+    expect(outcome['detail']).toContain('New container did not become healthy within 30s');
+
+    expect(outcome['detail']).toContain('last health check exit code 28');
+
+    expect(outcome['detail']).not.toContain('x'.repeat(20));
+
+    expect(events).toHaveLength(2);
+
+    expect(events[0]).toContain('last health check exit code 28:');
+
+    expect(events[0]).toContain('...');
+
+    expect(events[0]).not.toContain('x'.repeat(250));
+
+    expect(events[1]).toBe('remove:new-id');
+
+    return;
+  });
+
+  it('strips ANSI escape sequences and control characters from healthcheck logs without leaking output into detail', async () => {
+    const events: Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Events = [];
+    const dependencies: Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Dependencies = {
+      ...createDependencies(),
+      logWarn: (message) => {
+        events.push(`log:${message}`);
+
+        return;
+      },
+    };
+    const container: Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Container = {
+      Id: 'old-id',
+      Name: '/web',
+      Image: 'sha256:old',
+      Config: { Image: 'nginx:1' },
+      HostConfig: { NetworkMode: 'bridge' },
+      NetworkSettings: { Networks: { bridge: {} } },
+      Mounts: [],
+      State: {
+        Running: true,
+        Status: 'running',
+      },
+    };
+    const replacement: Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Replacement = {
+      ...container,
+      Id: 'new-id',
+      Image: 'sha256:new',
+      Config: { Image: 'nginx:2' },
+      State: {
+        Health: {
+          Status: 'unhealthy',
+          FailingStreak: 3,
+          Log: [{
+            ExitCode: 2,
+            Output: '\u001b[31mERR\u001b[0m\u001b]0;title\u0007\u001b]8;;https://example.com\u001b\\Bearer\u001b]8;;\u001b\\\u0000secret-token\u007f\u0085line2\u2028line3\u2029\tend',
+          }],
+        },
+        Running: true,
+        Status: 'running',
+      },
+    };
+
+    dependencies['engine']['removeContainer'].mockImplementation(async (id) => {
+      events.push(`remove:${id}`);
+
+      return;
+    });
+
+    dependencies['engine']['inspectContainer']
+      .mockRejectedValueOnce(new Error('Docker Engine API returned HTTP 404: No such container: web-outpost-previous'))
+      .mockResolvedValueOnce({
+        ...replacement,
+        State: {
+          Running: false,
+          Status: 'created',
+        },
+      })
+      .mockResolvedValueOnce(replacement);
+
+    const outcome: Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Outcome = await recreateContainer(container, undefined, 'nginx:2', {
+      healthTimeoutSeconds: 30,
+      settleSeconds: 2,
+      stopTimeoutSeconds: 10,
+    }, dependencies);
+
+    expect(outcome['status']).toBe('rolled-back');
+
+    expect(outcome['detail']).toContain('last health check exit code 2');
+
+    expect(outcome['detail']).not.toContain('secret-token');
+
+    expect(outcome['detail']).not.toContain('Bearer');
+
+    expect(events).toHaveLength(2);
+
+    expect(events[0]).toContain('last health check exit code 2: ERRBearer secret-token line2 line3 end');
+
+    expect(events[0]).not.toContain('\u001b');
+
+    expect(events[0]).not.toContain('\u0000');
+
+    expect(events[0]).not.toContain('\u007f');
+
+    expect(events[0]).not.toContain('\u0085');
+
+    expect(events[0]).not.toContain('\u2028');
+
+    expect(events[0]).not.toContain('\u2029');
+
+    expect(events[1]).toBe('remove:new-id');
 
     return;
   });

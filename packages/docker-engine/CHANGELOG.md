@@ -1,5 +1,10 @@
 # outpost-package-docker-engine
 
+## 1.2.6 - 2026-12-12
+
+### UPDATED
+- Container inspection schema now parses `State.Health.FailingStreak` and `State.Health.Log` entries.
+
 ## 1.2.5 - 2026-12-12
 
 No changes.

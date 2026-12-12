@@ -9,7 +9,7 @@ import {
   resolveImageConfig,
   Runner as ImageConfigCache,
 } from './image-config-cache.js';
-import { logInfo } from './lib/logger.js';
+import { logInfo, logWarn } from './lib/logger.js';
 
 import type {
   SelfUpdateHelper_Config,
@@ -122,6 +122,11 @@ try {
   // The same swap every other container gets: stop, rename, start the new one, wait, or roll back.
   const result: SelfUpdateHelper_Result = await recreateContainer(inspected, imageConfig, reference, config['updater'], {
     engine,
+    logWarn: (message) => {
+      logWarn('updater', message);
+
+      return;
+    },
     sleep: async (milliseconds) => {
       await new Promise((resolve) => {
         setTimeout(resolve, milliseconds);

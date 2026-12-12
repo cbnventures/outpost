@@ -21,6 +21,23 @@ export type Tests_Recreate_CreateDependencies_Returns = Omit<Recreate_RecreateCo
 };
 
 /**
+ * Recreate - Recreate container - Caps long healthcheck output and logs it on health timeout before rollback.
+ *
+ * @since 1.2.6
+ */
+export type Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Events = string[];
+
+export type Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_CurrentTime = number;
+
+export type Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Dependencies = Tests_Recreate_CreateDependencies_Returns;
+
+export type Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Container = Recreate_RecreateContainer_Container;
+
+export type Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Replacement = Recreate_RecreateContainer_Container;
+
+export type Tests_Recreate_RecreateContainer_CapsLongHealthcheckOutputAndLogsItOnHealthTimeoutBeforeRollback_Outcome = Recreate_RecreateContainer_Outcome;
+
+/**
  * Recreate - Recreate container - Fails before stopping when the reserved name exists.
  *
  * @since 1.1.0
@@ -45,3 +62,33 @@ export type Tests_Recreate_RecreateContainer_FreesTheReservedNameForTheNextUpdat
 export type Tests_Recreate_RecreateContainer_FreesTheReservedNameForTheNextUpdate_FirstOutcome = Recreate_RecreateContainer_Outcome;
 
 export type Tests_Recreate_RecreateContainer_FreesTheReservedNameForTheNextUpdate_SecondOutcome = Recreate_RecreateContainer_Outcome;
+
+/**
+ * Recreate - Recreate container - Logs the last healthcheck entry before removing an unhealthy replacement.
+ *
+ * @since 1.2.6
+ */
+export type Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Events = string[];
+
+export type Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Dependencies = Tests_Recreate_CreateDependencies_Returns;
+
+export type Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Container = Recreate_RecreateContainer_Container;
+
+export type Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Replacement = Recreate_RecreateContainer_Container;
+
+export type Tests_Recreate_RecreateContainer_LogsTheLastHealthcheckEntryBeforeRemovingAnUnhealthyReplacement_Outcome = Recreate_RecreateContainer_Outcome;
+
+/**
+ * Recreate - Recreate container - Strips ANSI escape sequences and control characters from healthcheck logs without leaking output into detail.
+ *
+ * @since 1.2.6
+ */
+export type Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Events = string[];
+
+export type Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Dependencies = Tests_Recreate_CreateDependencies_Returns;
+
+export type Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Container = Recreate_RecreateContainer_Container;
+
+export type Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Replacement = Recreate_RecreateContainer_Container;
+
+export type Tests_Recreate_RecreateContainer_StripsAnsiEscapeSequencesAndControlCharactersFromHealthcheckLogsWithoutLeakingOutputIntoDetail_Outcome = Recreate_RecreateContainer_Outcome;

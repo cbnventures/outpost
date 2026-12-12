@@ -43,6 +43,7 @@ describe('loadConfig', () => {
         labelMode: 'opt-out',
         monitorOnly: false,
         cleanup: true,
+        healthTimeoutSeconds: 900,
       },
     });
 

@@ -597,7 +597,7 @@ const startedAt: MockApi_StartedAt = Date.now();
 const settings: MockApi_Settings = {
   runtime: {
     cleanup: true,
-    healthTimeoutSeconds: 120,
+    healthTimeoutSeconds: 900,
     labelMode: 'opt-out',
     monitorOnly: false,
     runOnStart: false,
@@ -807,7 +807,7 @@ const containers: MockApi_Containers = [
       ],
       4: [
         'rolled-back',
-        'New container did not become healthy within 120s; rolled back to the previous container',
+        'New container did not become healthy within 900s; rolled back to the previous container',
       ],
     },
     id: '7e1f0a9b8c2d',

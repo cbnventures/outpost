@@ -5,6 +5,15 @@ import type {
   Recreate_FirstHealthAnswerSeconds_Interval,
   Recreate_FirstHealthAnswerSeconds_Returns,
   Recreate_FirstHealthAnswerSeconds_StartPeriod,
+  Recreate_FormatHealthLogDiagnostic_CappedOutput,
+  Recreate_FormatHealthLogDiagnostic_ExitCode,
+  Recreate_FormatHealthLogDiagnostic_Health,
+  Recreate_FormatHealthLogDiagnostic_LastEntry,
+  Recreate_FormatHealthLogDiagnostic_Log,
+  Recreate_FormatHealthLogDiagnostic_NormalizedOutput,
+  Recreate_FormatHealthLogDiagnostic_RawOutput,
+  Recreate_FormatHealthLogDiagnostic_Returns,
+  Recreate_MaxHealthLogOutputLength,
   Recreate_RecreateContainer_Container,
   Recreate_RecreateContainer_Created,
   Recreate_RecreateContainer_Dependencies,
@@ -17,6 +26,7 @@ import type {
   Recreate_RecreateContainer_KeptAt,
   Recreate_RecreateContainer_KeptName,
   Recreate_RecreateContainer_KeptTimestamp,
+  Recreate_RecreateContainer_LastHealthDiagnostic,
   Recreate_RecreateContainer_NewId,
   Recreate_RecreateContainer_Options,
   Recreate_RecreateContainer_Plan,
@@ -31,13 +41,25 @@ import type {
   Recreate_RecreateContainer_Rollback,
   Recreate_RecreateContainer_RollbackErrorMessage,
   Recreate_RecreateContainer_RollbackMessage,
+  Recreate_SanitizeHealthLogOutput_Cleaned,
+  Recreate_SanitizeHealthLogOutput_Code,
+  Recreate_SanitizeHealthLogOutput_Index,
+  Recreate_SanitizeHealthLogOutput_IsControlOrSpace,
+  Recreate_SanitizeHealthLogOutput_IsCsi,
+  Recreate_SanitizeHealthLogOutput_IsOsc,
+  Recreate_SanitizeHealthLogOutput_OscCode,
+  Recreate_SanitizeHealthLogOutput_PendingSpace,
+  Recreate_SanitizeHealthLogOutput_RawOutput,
+  Recreate_SanitizeHealthLogOutput_Returns,
   Recreate_WaitUntilHealthy_Deadline,
   Recreate_WaitUntilHealthy_Dependencies,
   Recreate_WaitUntilHealthy_FirstAnswerSeconds,
+  Recreate_WaitUntilHealthy_HealthDiagnostic,
   Recreate_WaitUntilHealthy_HealthStatus,
   Recreate_WaitUntilHealthy_Id,
   Recreate_WaitUntilHealthy_InitialRestartCount,
   Recreate_WaitUntilHealthy_Inspected,
+  Recreate_WaitUntilHealthy_OnHealthDiagnostic,
   Recreate_WaitUntilHealthy_Options,
   Recreate_WaitUntilHealthy_Poll,
   Recreate_WaitUntilHealthy_PreviouslyUnhealthy,
@@ -45,7 +67,18 @@ import type {
   Recreate_WaitUntilHealthy_Returns,
   Recreate_WaitUntilHealthy_SettleDeadline,
   Recreate_WaitUntilHealthy_SlowHealthcheck,
+  Recreate_WaitUntilHealthy_TimeoutDiagnostic,
 } from './types/recreate.d.ts';
+
+/**
+ * Recreate - Max Health Log Output Length.
+ *
+ * Upper bound on characters copied from Docker's last healthcheck output.
+ * Prevents noisy healthcheck scripts from flooding logs or update reports.
+ *
+ * @since 1.2.6
+ */
+const maxHealthLogOutputLength: Recreate_MaxHealthLogOutputLength = 200;
 
 /**
  * Recreate - Container.
@@ -98,6 +131,7 @@ export async function recreateContainer(container: Recreate_RecreateContainer_Co
   const previouslyUnhealthy: Recreate_RecreateContainer_PreviouslyUnhealthy = previousHealth !== undefined && previousHealth['Status'] === 'unhealthy';
   let renamed: Recreate_RecreateContainer_Renamed = false;
   let newId: Recreate_RecreateContainer_NewId = undefined;
+  let lastHealthDiagnostic: Recreate_RecreateContainer_LastHealthDiagnostic = undefined;
 
   try {
     await engine.stopContainer(container['Id'], options['stopTimeoutSeconds']);
@@ -117,7 +151,11 @@ export async function recreateContainer(container: Recreate_RecreateContainer_Co
 
     await engine.startContainer(newId);
 
-    const healthNote: Recreate_RecreateContainer_HealthNote = await waitUntilHealthy(newId, initialRestartCount, previouslyUnhealthy, options, dependencies);
+    const healthNote: Recreate_RecreateContainer_HealthNote = await waitUntilHealthy(newId, initialRestartCount, previouslyUnhealthy, options, dependencies, (diagnostic) => {
+      lastHealthDiagnostic = diagnostic;
+
+      return;
+    });
 
     await engine.removeContainer(container['Id']);
 
@@ -157,6 +195,10 @@ export async function recreateContainer(container: Recreate_RecreateContainer_Co
     // Put the old container back exactly where it was.
     try {
       if (newId !== undefined) {
+        if (lastHealthDiagnostic !== undefined && dependencies['logWarn'] !== undefined) {
+          dependencies.logWarn(`Removing failed replacement container ${plan['name']} (${newId}) before rollback (${lastHealthDiagnostic})`);
+        }
+
         await engine.removeContainer(newId);
       }
 
@@ -207,6 +249,165 @@ function firstHealthAnswerSeconds(healthcheck: Recreate_FirstHealthAnswerSeconds
 }
 
 /**
+ * Recreate - Sanitize Health Log Output.
+ *
+ * Strips ANSI CSI/OSC escape sequences, replaces control characters and
+ * Unicode line separators with spaces, and collapses surrounding whitespace.
+ *
+ * @param {Recreate_SanitizeHealthLogOutput_RawOutput} rawOutput - Raw output.
+ *
+ * @returns {Recreate_SanitizeHealthLogOutput_Returns}
+ *
+ * @since 1.2.6
+ */
+function sanitizeHealthLogOutput(rawOutput: Recreate_SanitizeHealthLogOutput_RawOutput): Recreate_SanitizeHealthLogOutput_Returns {
+  let cleaned: Recreate_SanitizeHealthLogOutput_Cleaned = '';
+  let index: Recreate_SanitizeHealthLogOutput_Index = 0;
+  let pendingSpace: Recreate_SanitizeHealthLogOutput_PendingSpace = false;
+
+  while (index < rawOutput.length) {
+    const code: Recreate_SanitizeHealthLogOutput_Code = rawOutput.charCodeAt(index);
+    const isCsi: Recreate_SanitizeHealthLogOutput_IsCsi = (
+      (
+        code === 27
+        && rawOutput.charCodeAt(index + 1) === 91
+      )
+      || code === 155
+    );
+    const isOsc: Recreate_SanitizeHealthLogOutput_IsOsc = (
+      (
+        code === 27
+        && rawOutput.charCodeAt(index + 1) === 93
+      )
+      || code === 157
+    );
+    const isControlOrSpace: Recreate_SanitizeHealthLogOutput_IsControlOrSpace = (
+      code <= 32
+      || code === 127
+      || (
+        code >= 128
+        && code <= 159
+      )
+      || code === 160
+      || code === 8232
+      || code === 8233
+    );
+
+    if (isCsi === true) {
+      index += (code === 27) ? 2 : 1;
+
+      while (
+        index < rawOutput.length
+        && rawOutput.charCodeAt(index) >= 32
+        && rawOutput.charCodeAt(index) <= 63
+      ) {
+        index += 1;
+      }
+
+      if (
+        index < rawOutput.length
+        && rawOutput.charCodeAt(index) >= 64
+        && rawOutput.charCodeAt(index) <= 126
+      ) {
+        index += 1;
+      }
+    } else if (isOsc === true) {
+      index += (code === 27) ? 2 : 1;
+
+      while (index < rawOutput.length) {
+        const oscCode: Recreate_SanitizeHealthLogOutput_OscCode = rawOutput.charCodeAt(index);
+
+        if (oscCode === 7 || oscCode === 156) {
+          index += 1;
+
+          break;
+        }
+
+        if (oscCode === 27 && rawOutput.charCodeAt(index + 1) === 92) {
+          index += 2;
+
+          break;
+        }
+
+        index += 1;
+      }
+    } else if (isControlOrSpace === true) {
+      pendingSpace = cleaned.length > 0;
+      index += 1;
+    } else {
+      if (pendingSpace === true) {
+        cleaned += ' ';
+        pendingSpace = false;
+      }
+
+      cleaned += rawOutput.charAt(index);
+      index += 1;
+    }
+  }
+
+  return cleaned;
+}
+
+/**
+ * Recreate - Format Health Log Diagnostic.
+ *
+ * Extracts the exit code for persisted detail strings and the sanitized,
+ * capped output for local rollback warnings so container output never leaks
+ * into history or external notifications.
+ *
+ * @param {Recreate_FormatHealthLogDiagnostic_Health} health - Health.
+ *
+ * @returns {Recreate_FormatHealthLogDiagnostic_Returns}
+ *
+ * @since 1.2.6
+ */
+function formatHealthLogDiagnostic(health: Recreate_FormatHealthLogDiagnostic_Health): Recreate_FormatHealthLogDiagnostic_Returns {
+  if (
+    health === undefined
+    || health === null
+    || health['Log'] === undefined
+    || health['Log'] === null
+    || health['Log'].length === 0
+  ) {
+    return undefined;
+  }
+
+  const log: Recreate_FormatHealthLogDiagnostic_Log = health['Log'];
+  const lastEntry: Recreate_FormatHealthLogDiagnostic_LastEntry = log[log.length - 1];
+
+  if (lastEntry === undefined) {
+    return undefined;
+  }
+
+  const exitCode: Recreate_FormatHealthLogDiagnostic_ExitCode = lastEntry['ExitCode'];
+  const rawOutput: Recreate_FormatHealthLogDiagnostic_RawOutput = lastEntry['Output'];
+  const normalizedOutput: Recreate_FormatHealthLogDiagnostic_NormalizedOutput = (rawOutput === undefined) ? '' : sanitizeHealthLogOutput(rawOutput);
+  const cappedOutput: Recreate_FormatHealthLogDiagnostic_CappedOutput = (normalizedOutput.length > maxHealthLogOutputLength) ? `${normalizedOutput.slice(0, maxHealthLogOutputLength - 3)}...` : normalizedOutput;
+
+  if (exitCode !== undefined && cappedOutput !== '') {
+    return {
+      detail: `last health check exit code ${String(exitCode)}`,
+      log: `last health check exit code ${String(exitCode)}: ${cappedOutput}`,
+    };
+  }
+
+  if (exitCode !== undefined) {
+    return {
+      detail: `last health check exit code ${String(exitCode)}`,
+      log: `last health check exit code ${String(exitCode)}`,
+    };
+  }
+
+  if (cappedOutput !== '') {
+    return {
+      log: `last health check output: ${cappedOutput}`,
+    };
+  }
+
+  return undefined;
+}
+
+/**
  * Recreate - Wait Until Healthy.
  *
  * Polls a freshly started container until it is healthy, or, with no usable
@@ -217,12 +418,13 @@ function firstHealthAnswerSeconds(healthcheck: Recreate_FirstHealthAnswerSeconds
  * @param {Recreate_WaitUntilHealthy_PreviouslyUnhealthy} previouslyUnhealthy - Previously unhealthy.
  * @param {Recreate_WaitUntilHealthy_Options}             options             - Options.
  * @param {Recreate_WaitUntilHealthy_Dependencies}        dependencies        - Dependencies.
+ * @param {Recreate_WaitUntilHealthy_OnHealthDiagnostic}  onHealthDiagnostic  - On health diagnostic.
  *
  * @returns {Recreate_WaitUntilHealthy_Returns}
  *
  * @since 0.0.1
  */
-async function waitUntilHealthy(id: Recreate_WaitUntilHealthy_Id, initialRestartCount: Recreate_WaitUntilHealthy_InitialRestartCount, previouslyUnhealthy: Recreate_WaitUntilHealthy_PreviouslyUnhealthy, options: Recreate_WaitUntilHealthy_Options, dependencies: Recreate_WaitUntilHealthy_Dependencies): Recreate_WaitUntilHealthy_Returns {
+async function waitUntilHealthy(id: Recreate_WaitUntilHealthy_Id, initialRestartCount: Recreate_WaitUntilHealthy_InitialRestartCount, previouslyUnhealthy: Recreate_WaitUntilHealthy_PreviouslyUnhealthy, options: Recreate_WaitUntilHealthy_Options, dependencies: Recreate_WaitUntilHealthy_Dependencies, onHealthDiagnostic: Recreate_WaitUntilHealthy_OnHealthDiagnostic): Recreate_WaitUntilHealthy_Returns {
   const deadline: Recreate_WaitUntilHealthy_Deadline = dependencies.now().getTime() + (options['healthTimeoutSeconds'] * 1000);
   const settleDeadline: Recreate_WaitUntilHealthy_SettleDeadline = dependencies.now().getTime() + (options['settleSeconds'] * 1000);
 
@@ -259,6 +461,18 @@ async function waitUntilHealthy(id: Recreate_WaitUntilHealthy_Id, initialRestart
     const slowHealthcheck: Recreate_WaitUntilHealthy_SlowHealthcheck = healthStatus === 'starting' && firstAnswerSeconds > options['healthTimeoutSeconds'];
 
     if (healthStatus === 'unhealthy' && previouslyUnhealthy === false) {
+      const healthDiagnostic: Recreate_WaitUntilHealthy_HealthDiagnostic = formatHealthLogDiagnostic(inspected['State']['Health']);
+
+      if (healthDiagnostic !== undefined) {
+        if (healthDiagnostic['log'] !== undefined) {
+          onHealthDiagnostic(healthDiagnostic['log']);
+        }
+
+        if (healthDiagnostic['detail'] !== undefined) {
+          throw new Error(`New container is unhealthy (${healthDiagnostic['detail']})`);
+        }
+      }
+
       throw new Error('New container is unhealthy');
     }
 
@@ -277,6 +491,18 @@ async function waitUntilHealthy(id: Recreate_WaitUntilHealthy_Id, initialRestart
     }
 
     if (dependencies.now().getTime() >= deadline) {
+      const timeoutDiagnostic: Recreate_WaitUntilHealthy_TimeoutDiagnostic = formatHealthLogDiagnostic(inspected['State']['Health']);
+
+      if (timeoutDiagnostic !== undefined) {
+        if (timeoutDiagnostic['log'] !== undefined) {
+          onHealthDiagnostic(timeoutDiagnostic['log']);
+        }
+
+        if (timeoutDiagnostic['detail'] !== undefined) {
+          throw new Error(`New container did not become healthy within ${String(options['healthTimeoutSeconds'])}s (${timeoutDiagnostic['detail']})`);
+        }
+      }
+
       throw new Error(`New container did not become healthy within ${String(options['healthTimeoutSeconds'])}s`);
     }
 

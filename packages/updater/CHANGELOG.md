@@ -1,5 +1,10 @@
 # outpost-package-updater
 
+## 1.2.6 - 2026-12-12
+
+### ADDED
+- Sanitized Docker healthcheck diagnostics (with ANSI and control sequences stripped and output length capped) logged before rolling back failed container starts, including during self-updates.
+
 ## 1.2.5 - 2026-12-12
 
 No changes.

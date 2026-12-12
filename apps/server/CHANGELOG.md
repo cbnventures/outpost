@@ -1,5 +1,16 @@
 # outpost-app-server
 
+## 1.2.6 - 2026-12-12
+
+### UPDATED
+- Docker startup healthcheck budget extended to 15 minutes (`--start-period=810s`, `--timeout=10s`, and curl `--max-time 9`).
+- Default container health timeout (`healthTimeoutSeconds`) raised from 120 seconds to 900 seconds (15 minutes) across server configuration and documentation.
+- Nova and Docusaurus preset to 0.62.2, refreshing Docker conventions and healthcheck settings.
+
+### FIXED
+- Graceful shutdown now closes open keep-alive HTTP connections with `closeAllConnections()` so container restarts exit promptly.
+- HTTP server now binds and serves `/health` before connecting to Docker Engine, warming caches, and resuming pending work, preventing false startup healthcheck failures on slow hosts.
+
 ## 1.2.5 - 2026-12-12
 
 ### UPDATED

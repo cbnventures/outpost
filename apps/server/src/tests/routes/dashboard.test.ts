@@ -312,7 +312,7 @@ describe('buildSettings', () => {
     expect(settings).toEqual({
       runtime: {
         cleanup: true,
-        healthTimeoutSeconds: 120,
+        healthTimeoutSeconds: 900,
         labelMode: 'opt-out',
         monitorOnly: false,
         runOnStart: false,

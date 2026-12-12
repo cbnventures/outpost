@@ -56,7 +56,7 @@ export const defaultRuntimeSettings: Config_DefaultRuntimeSettings = {
   monitorOnly: false,
   cleanup: true,
   stopTimeoutSeconds: 30,
-  healthTimeoutSeconds: 120,
+  healthTimeoutSeconds: 900,
   settleSeconds: 10,
 };
 

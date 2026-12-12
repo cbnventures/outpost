@@ -110,7 +110,7 @@ RUN find /usr/local/libexec/nova-docker -type f -exec sed -i 's/\r$//' {} \; \
 COPY --from=build /runtime/ /app/
 RUN mkdir -p /config /data
 EXPOSE 22601
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=810s --retries=3 \
   CMD ["/usr/local/libexec/nova-docker/healthcheck"]
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/init"]

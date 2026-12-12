@@ -149,7 +149,7 @@ The server applies all selected sections in one database transaction, so an impo
 
 **Solution**:
 
-- Read the detail of the `rolled-back` line in **History**, such as `New container is not running (exited)` or `New container did not become healthy within 120s`.
+- Read the detail of the `rolled-back` line in **History**, such as `New container is not running (exited)` or `New container did not become healthy within 900s`.
 - Once the cause is fixed, select **Update** on the container's row on the **Containers** page and confirm **Update without rollback** to try the same image again.
 - Start the new image by hand with `docker run` to see its logs.
 - For slow starters, raise **Health timeout** on the **Settings** page.

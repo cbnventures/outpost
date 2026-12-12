@@ -65,6 +65,15 @@ export type Tests_Engine_Engine_ListsAllContainersWhenRequested_Containers = Sha
 export type Tests_Engine_Engine_ListsStoppedContainersByLabel_Containers = Shared_ContainerSummary[];
 
 /**
+ * Engine - Engine - Parses Container Health Logs And Failing Streak.
+ *
+ * @since 1.2.6
+ */
+export type Tests_Engine_Engine_ParsesContainerHealthLogsAndFailingStreak_Inspected = Shared_ContainerInspect;
+
+export type Tests_Engine_Engine_ParsesContainerHealthLogsAndFailingStreak_Health = Shared_ContainerInspect['State']['Health'];
+
+/**
  * Engine - Engine - Reads The Exit Code Of A Stopped Container.
  *
  * @since 1.0.0

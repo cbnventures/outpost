@@ -76,7 +76,7 @@ If a <Terminology title="One check-and-update pass over your containers" to="/do
 | **Monitor only**        | Reports newer images without recreating any container. Scheduled and startup runs become registry-only checks that never pull. Off by default. |
 | **Clean up old images** | Removes the old image after a successful update when nothing else uses it. On by default.                                                      |
 | **Stop timeout**        | Seconds Docker waits for the old container to stop before killing it. Default `30`.                                                            |
-| **Health timeout**      | Seconds a new container with a healthcheck has to report healthy. Default `120`.                                                               |
+| **Health timeout**      | Seconds a new container with a healthcheck has to report healthy. Default `900` (15 minutes).                                                  |
 | **Settle time**         | Seconds a new container without a healthcheck must keep running before the update counts. Default `10`.                                        |
 
 See [Labels and Modes](/docs/features/labels-and-modes/) for the label rules and [Updates and Rollback](/docs/features/updates-and-rollback/) for how the timeouts are used.
@@ -130,7 +130,7 @@ Outpost is assigned fixed port `22601` in CBN Ventures' `22600`–`22699` Docker
 
 ## Health Check
 
-Docker runs the generated health check every 30 seconds, with a 5-second timeout, 30-second start period, and three retries. It reports healthy only when every required s6 service is up and `GET /health` answers `200` on port `22601`.
+Docker runs the generated health check every 30 seconds, with a 10-second timeout, 810-second start period, and three retries (15 minutes of total startup grace). It reports healthy only when every required s6 service is up and `GET /health` answers `200` on port `22601`.
 
 The server is critical. If it exits, s6 stops the container, and the shutdown timing keeps the complete stop within Docker's default 10 seconds.
 
