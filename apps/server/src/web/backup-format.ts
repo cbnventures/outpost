@@ -1,17 +1,40 @@
 import { z } from 'zod';
 
+import { ApiError } from '@/web/api.ts';
+import { volumeBackupMaxMibSchema } from '@/web/limits.ts';
 import { notificationServices } from '@/web/notification-services.ts';
 import {
+  containerNamePattern,
   notificationTargetIdPattern,
   registryAddressPattern,
   registryIdPattern,
   sha256HashPattern,
   tokenIdPattern,
+  trailingPeriodPattern,
 } from '@/web/regex.js';
 
 import type {
   Web_BackupFormat_BackupDocumentSchema,
   Web_BackupFormat_BackupDocumentSchema_Groups,
+  Web_BackupFormat_DescribeBackupVolumeSelections_Names,
+  Web_BackupFormat_DescribeBackupVolumeSelections_Returns,
+  Web_BackupFormat_DescribeBackupVolumeSelections_Selections,
+  Web_BackupFormat_FormatLimit_Limit,
+  Web_BackupFormat_FormatLimit_Path,
+  Web_BackupFormat_FormatLimit_Returns,
+  Web_BackupFormat_FormatLimit_UnitIndex,
+  Web_BackupFormat_FormatLimit_Units,
+  Web_BackupFormat_FormatLimit_Value,
+  Web_BackupFormat_ImportFileErrorMessage_CaughtError,
+  Web_BackupFormat_ImportFileErrorMessage_General,
+  Web_BackupFormat_ImportFileErrorMessage_Issue,
+  Web_BackupFormat_ImportFileErrorMessage_Path,
+  Web_BackupFormat_ImportFileErrorMessage_Returns,
+  Web_BackupFormat_ImportFileErrorMessage_Subject,
+  Web_BackupFormat_IssueProblem_Article,
+  Web_BackupFormat_IssueProblem_Issue,
+  Web_BackupFormat_IssueProblem_Path,
+  Web_BackupFormat_IssueProblem_Returns,
   Web_BackupFormat_NotificationSchema_PlainKeys,
   Web_BackupFormat_NotificationSchema_SecretKeys,
   Web_BackupFormat_NotificationSchema_Service,
@@ -177,6 +200,13 @@ const runtimeSettingsSchema = z.object({
   schedule: z.string().trim().min(1),
   settleSeconds: z.number().int().positive(),
   stopTimeoutSeconds: z.number().int().positive(),
+  volumeBackupMaxMib: volumeBackupMaxMibSchema,
+
+  // Keep in step with backupVolumeSelections in lib/schema.ts; a file from an older release has no value.
+  backupVolumes: z.record(
+    z.string().regex(new RegExp(containerNamePattern, 'u')),
+    z.array(z.string().trim().min(2).max(4096).startsWith('/').refine((path) => path.split('/').every((segment) => segment !== '.' && segment !== '..'))).max(64),
+  ).optional(),
 }).strict();
 
 /**
@@ -247,6 +277,28 @@ export const backupDocumentSchema: Web_BackupFormat_BackupDocumentSchema = z.obj
 });
 
 /**
+ * Backup Format - Describe Backup Volume Selections.
+ *
+ * Writes the Backup volumes setting from an export on one line for the
+ * import comparison, container names first, or "None" when nothing is chosen.
+ *
+ * @param {Web_BackupFormat_DescribeBackupVolumeSelections_Selections} selections - Selections.
+ *
+ * @returns {Web_BackupFormat_DescribeBackupVolumeSelections_Returns}
+ *
+ * @since 1.3.0
+ */
+export const describeBackupVolumeSelections = (selections: Web_BackupFormat_DescribeBackupVolumeSelections_Selections): Web_BackupFormat_DescribeBackupVolumeSelections_Returns => {
+  const names: Web_BackupFormat_DescribeBackupVolumeSelections_Names = Object.keys(selections).filter((name) => (selections[name] ?? []).length > 0).sort();
+
+  if (names.length === 0) {
+    return 'None';
+  }
+
+  return names.map((name) => `${name}: ${(selections[name] ?? []).join(', ')}`).join('; ');
+};
+
+/**
  * Backup Format - Parse Backup Document.
  *
  * Parses an untrusted uploaded value into the closed portable format.
@@ -259,3 +311,159 @@ export const backupDocumentSchema: Web_BackupFormat_BackupDocumentSchema = z.obj
  * @since 1.1.0
  */
 export const parseBackupDocument = (value: Web_BackupFormat_ParseBackupDocument_Value): Web_BackupFormat_ParseBackupDocument_Returns => backupDocumentSchema.parse(value);
+
+/**
+ * Backup Format - Format Limit.
+ *
+ * Writes a refused limit the way people read it, turning a mebibyte field's
+ * 1048576 into "1 TiB"; other numbers get thousands separators.
+ *
+ * @param {Web_BackupFormat_FormatLimit_Limit} limit - Limit.
+ * @param {Web_BackupFormat_FormatLimit_Path}  path  - Path.
+ *
+ * @returns {Web_BackupFormat_FormatLimit_Returns}
+ *
+ * @since 1.3.0
+ */
+const formatLimit = (limit: Web_BackupFormat_FormatLimit_Limit, path: Web_BackupFormat_FormatLimit_Path): Web_BackupFormat_FormatLimit_Returns => {
+  const units: Web_BackupFormat_FormatLimit_Units = [
+    'MiB',
+    'GiB',
+    'TiB',
+  ];
+  let value: Web_BackupFormat_FormatLimit_Value = Number(limit);
+  let unitIndex: Web_BackupFormat_FormatLimit_UnitIndex = 0;
+
+  if (path.endsWith('Mib') === false) {
+    return value.toLocaleString('en-US');
+  }
+
+  while (
+    value >= 1024
+    && value % 1024 === 0
+    && unitIndex < units.length - 1
+  ) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+
+  return `${value.toLocaleString('en-US')} ${units[unitIndex] ?? 'MiB'}`;
+};
+
+/**
+ * Backup Format - Issue Problem.
+ *
+ * Words one validator issue as the end of a sentence that starts with the
+ * field's path, such as "is over the 1 TiB limit", instead of raw output.
+ *
+ * @param {Web_BackupFormat_IssueProblem_Issue} issue - Issue.
+ * @param {Web_BackupFormat_IssueProblem_Path}  path  - Path.
+ *
+ * @returns {Web_BackupFormat_IssueProblem_Returns}
+ *
+ * @since 1.3.0
+ */
+const issueProblem = (issue: Web_BackupFormat_IssueProblem_Issue, path: Web_BackupFormat_IssueProblem_Path): Web_BackupFormat_IssueProblem_Returns => {
+  switch (issue['code']) {
+    case 'invalid_type': {
+      const article: Web_BackupFormat_IssueProblem_Article = ([
+        'array',
+        'int',
+        'object',
+        'undefined',
+      ].includes(issue['expected']) === true) ? 'an' : 'a';
+
+      return `should be ${article} ${issue['expected']}`;
+    }
+
+    case 'too_big': {
+      if (issue['origin'] === 'string') {
+        return `is longer than ${formatLimit(issue['maximum'], path)} characters`;
+      }
+
+      if (issue['origin'] === 'array' || issue['origin'] === 'set') {
+        return `has more than ${formatLimit(issue['maximum'], path)} entries`;
+      }
+
+      return `is over the ${formatLimit(issue['maximum'], path)} limit`;
+    }
+
+    case 'too_small': {
+      if (
+        issue['origin'] === 'string'
+        || issue['origin'] === 'array'
+        || issue['origin'] === 'set'
+      ) {
+        return (Number(issue['minimum']) <= 1) ? 'is empty' : `needs at least ${formatLimit(issue['minimum'], path)}`;
+      }
+
+      return (issue['inclusive'] === false) ? `must be more than ${formatLimit(issue['minimum'], path)}` : `must be at least ${formatLimit(issue['minimum'], path)}`;
+    }
+
+    case 'unrecognized_keys': {
+      return `has a field Outpost doesn't know, ${(issue['keys'][0] ?? '').slice(0, 64)}`;
+    }
+
+    case 'invalid_value': {
+      return 'is not one of the values Outpost accepts';
+    }
+
+    case 'invalid_format': {
+      return 'is not in the format Outpost expects';
+    }
+
+    default: {
+      return 'has a value Outpost doesn\'t accept';
+    }
+  }
+};
+
+/**
+ * Backup Format - Import File Error Message.
+ *
+ * Turns a failure to read or check a chosen export file into one sentence
+ * naming the first problem in plain words; any other error, which may hold
+ * internal text, gets the general line. API errors keep their own message.
+ *
+ * @param {Web_BackupFormat_ImportFileErrorMessage_CaughtError} caughtError - Caught error.
+ *
+ * @returns {Web_BackupFormat_ImportFileErrorMessage_Returns}
+ *
+ * @since 1.3.0
+ */
+export const importFileErrorMessage = (caughtError: Web_BackupFormat_ImportFileErrorMessage_CaughtError): Web_BackupFormat_ImportFileErrorMessage_Returns => {
+  const general: Web_BackupFormat_ImportFileErrorMessage_General = 'That file is not a valid Outpost export.';
+
+  if (caughtError instanceof SyntaxError) {
+    return 'That file is not valid JSON.';
+  }
+
+  if (caughtError instanceof ApiError) {
+    return caughtError.message;
+  }
+
+  if (!(caughtError instanceof z.ZodError)) {
+    return general;
+  }
+
+  const issue: Web_BackupFormat_ImportFileErrorMessage_Issue = caughtError['issues'][0];
+
+  if (issue === undefined) {
+    return general;
+  }
+
+  const path: Web_BackupFormat_ImportFileErrorMessage_Path = issue['path'].map((segment) => String(segment).slice(0, 64)).join('.');
+
+  // Custom issues are written as whole sentences in the schema above.
+  if (issue['code'] === 'custom') {
+    return (path === '') ? `${general} First problem: ${issue['message']}` : `${general} First problem: ${issue['message'].replace(new RegExp(trailingPeriodPattern, 'u'), '')} (${path}).`;
+  }
+
+  if (path === '' && issue['code'] !== 'unrecognized_keys') {
+    return general;
+  }
+
+  const subject: Web_BackupFormat_ImportFileErrorMessage_Subject = (path === '') ? 'the file' : path;
+
+  return `${general} First problem: ${subject} ${issueProblem(issue, path)}.`;
+};

@@ -1,6 +1,7 @@
 import type {
   Dispatch,
   ReactElement,
+  RefObject,
   SetStateAction,
 } from 'react';
 
@@ -40,12 +41,15 @@ export type Web_AccessView_AccessView_Copied = string;
 export type Web_AccessView_AccessView_SetCopied = Dispatch<SetStateAction<Web_AccessView_AccessView_Copied>>;
 export type Web_AccessView_AccessView_CopiedState = [Web_AccessView_AccessView_Copied, Web_AccessView_AccessView_SetCopied];
 export type Web_AccessView_AccessView_BaseUrl = string;
+export type Web_AccessView_AccessView_Heading = HTMLHeadingElement | null;
+export type Web_AccessView_AccessView_HeadingRef = RefObject<Web_AccessView_AccessView_Heading>;
 export type Web_AccessView_AccessView_CopyValue_Label = string;
 export type Web_AccessView_AccessView_CopyValue_Value = string;
 export type Web_AccessView_AccessView_CopyValue_Returns = Promise<void>;
 export type Web_AccessView_AccessView_CopyValue = (label: Web_AccessView_AccessView_CopyValue_Label, value: Web_AccessView_AccessView_CopyValue_Value) => Web_AccessView_AccessView_CopyValue_Returns;
 export type Web_AccessView_AccessView_Revoke_Token = Web_Api_Token;
 export type Web_AccessView_AccessView_Revoke_Returns = Promise<void>;
+export type Web_AccessView_AccessView_Revoke_Heading = HTMLHeadingElement | null;
 export type Web_AccessView_AccessView_Revoke = (token: Web_AccessView_AccessView_Revoke_Token) => Web_AccessView_AccessView_Revoke_Returns;
 export type Web_AccessView_AccessView_ExpiryLabel_Token = Web_Api_Token;
 export type Web_AccessView_AccessView_ExpiryLabel_Returns = string;

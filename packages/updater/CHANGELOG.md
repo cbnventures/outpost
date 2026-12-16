@@ -1,5 +1,11 @@
 # outpost-package-updater
 
+## 1.3.0 - 2026-12-16
+
+### ADDED
+- Back up the Docker volumes chosen with Backup volumes on the Containers page or listed in `io.cbnventures.outpost.backup-volumes` before an update; both count. If the update fails, keep a copy of the failed version's volumes and its whole log in `failed-updates/`, with a README that tells what happened step by step, then restore each volume exactly. Host folders (bind mounts) are never backed up, and neither is a volume that another container also mounts: that update stops before any container is touched. If another container starts using a volume during the update, Outpost copies the snapshot back without emptying the volume and asks you to check it. An update is skipped before the container stops when the disk holding Outpost's data folder lacks room for the backup.
+- Treat known database images as monitor-only by default in opt-out mode, so they are checked but not updated until `io.cbnventures.outpost.enable=true` is set.
+
 ## 1.2.6 - 2026-12-12
 
 ### ADDED

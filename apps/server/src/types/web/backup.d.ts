@@ -40,7 +40,9 @@ export type Web_Backup_Document = {
   format: 'outpost-export';
   notifications?: Web_Backup_Notification[] | undefined;
   registries?: Web_Backup_Registry[] | undefined;
-  settings?: Web_Api_RuntimeSettings | undefined;
+  settings?: (Web_Api_RuntimeSettings & {
+    backupVolumes?: Record<string, string[]> | undefined;
+  }) | undefined;
   version: 1;
 };
 export type Web_Backup_Grant = {
@@ -75,6 +77,7 @@ export type Web_Backup_ImportSummary = {
 };
 export type Web_Backup_ImportPreview = {
   appVersion: string;
+  backupVolumes?: Record<string, string[]> | undefined;
   exportedAt: string;
   sections: Web_Backup_ImportSectionPreview[];
   summary: Web_Backup_ImportSummary;

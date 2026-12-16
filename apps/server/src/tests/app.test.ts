@@ -125,6 +125,15 @@ import type {
   Tests_App_DashboardApi_LeavesTheEventStreamOutOfRequestTiming_Client,
   Tests_App_DashboardApi_LeavesTheEventStreamOutOfRequestTiming_Events,
   Tests_App_DashboardApi_LeavesTheEventStreamOutOfRequestTiming_Write,
+  Tests_App_DashboardApi_ListsASavedPathThatIsNoLongerMountedClearsItAndKeepsChoicesForContainersThatAreGone_Client,
+  Tests_App_DashboardApi_ListsASavedPathThatIsNoLongerMountedClearsItAndKeepsChoicesForContainersThatAreGone_Inspects,
+  Tests_App_DashboardApi_ListsASavedPathThatIsNoLongerMountedClearsItAndKeepsChoicesForContainersThatAreGone_StaleMount,
+  Tests_App_DashboardApi_ReadsAndSavesBackupVolumesOfAContainerNamedLikeABuiltInObjectProperty_Client,
+  Tests_App_DashboardApi_ReadsAndSavesTheBackupVolumesSettingOfOneContainer_Client,
+  Tests_App_DashboardApi_ReadsAndSavesTheBackupVolumesSettingOfOneContainer_Reader,
+  Tests_App_DashboardApi_RefusesANewContainerPastThe1000ContainerLimitWithAClearMessage_Client,
+  Tests_App_DashboardApi_RefusesANewContainerPastThe1000ContainerLimitWithAClearMessage_ExtraNames,
+  Tests_App_DashboardApi_RefusesANewContainerPastThe1000ContainerLimitWithAClearMessage_Message,
   Tests_App_DashboardApi_ReportsDockerFailures_Client,
   Tests_App_DashboardApi_RunsOneCheckAtATime_Automation,
   Tests_App_DashboardApi_RunsOneCheckAtATime_Client,
@@ -136,6 +145,7 @@ import type {
   Tests_App_DashboardApi_ServesDataToSessionsAndStatusTokens_Runner,
   Tests_App_DashboardApi_ServesDataToSessionsAndStatusTokens_Settings,
   Tests_App_DashboardApi_ServesDataToSessionsAndStatusTokens_UpdatedSettings,
+  Tests_App_DashboardApi_StoresOnlyThePathsTheLabelDoesNotAlreadySet_Client,
   Tests_App_DashboardApi_StreamsTheStateAndEachFinishedCheck_Client,
   Tests_App_DashboardApi_StreamsTheStateAndEachFinishedCheck_Events,
   Tests_App_DashboardApi_StreamsTheStateAndEachFinishedCheck_Finished,
@@ -336,7 +346,20 @@ const containerInspects: Tests_App_ContainerInspects = [
       AutoRemove: false,
     },
     NetworkSettings: { Networks: { bridge: {} } },
-    Mounts: [],
+    Mounts: [
+      {
+        Type: 'volume',
+        Name: 'web-data',
+        Destination: '/data',
+        RW: true,
+      },
+      {
+        Type: 'bind',
+        Source: '/srv/media',
+        Destination: '/media',
+        RW: true,
+      },
+    ],
     State: {
       Running: true,
       Status: 'running',
@@ -451,7 +474,7 @@ async function startHarness(options: Tests_App_StartHarness_Options = {}): Tests
     eventHeartbeatMilliseconds: 50,
     history,
     inspectContainer: async (id) => {
-      const inspected: Tests_App_StartHarness_Inspected = containerInspects.find((containerInspect) => containerInspect['Id'] === id);
+      const inspected: Tests_App_StartHarness_Inspected = (options['containerInspects'] ?? containerInspects).find((containerInspect) => containerInspect['Id'] === id);
 
       if (inspected === undefined) {
         throw new Error(`No such container: ${id}`);
@@ -464,7 +487,7 @@ async function startHarness(options: Tests_App_StartHarness_Options = {}): Tests
         throw new Error('connect ENOENT /var/run/docker.sock');
       }
 
-      return containers;
+      return options['containers'] ?? containers;
     },
     ...((options['now'] === undefined) ? {} : { now: options['now'] }),
     scheduler,
@@ -2420,6 +2443,9 @@ describe('dashboard API', () => {
       body: {
         items: [
           {
+            backupVolumeMounts: [],
+            backupVolumes: [],
+            databaseImage: true,
             fullId: `bbbbbbbbbbbb${'2'.repeat(52)}`,
             id: 'bbbbbbbbbbbb',
             image: 'postgres:17',
@@ -2431,6 +2457,22 @@ describe('dashboard API', () => {
             state: 'running',
           },
           {
+            backupVolumeMounts: [
+              {
+                eligible: true,
+                path: '/data',
+                selected: false,
+                volumeName: 'web-data',
+              },
+              {
+                eligible: false,
+                path: '/media',
+                reason: 'Host folder, never backed up',
+                selected: false,
+              },
+            ],
+            backupVolumes: [],
+            databaseImage: false,
             fullId: `aaaaaaaaaaaa${'1'.repeat(52)}`,
             id: 'aaaaaaaaaaaa',
             image: 'nginx:1',
@@ -2463,6 +2505,7 @@ describe('dashboard API', () => {
         schedule: '0 0 4 * * *',
         settleSeconds: 10,
         stopTimeoutSeconds: 30,
+        volumeBackupMaxMib: 512,
       },
       system: {
         dataDirectory: expect.any(String),
@@ -2480,6 +2523,7 @@ describe('dashboard API', () => {
       schedule: '0 15 2 * * *',
       settleSeconds: 20,
       stopTimeoutSeconds: 45,
+      volumeBackupMaxMib: 256,
     });
 
     expect(updatedSettings).toEqual(expect.objectContaining({
@@ -2493,6 +2537,7 @@ describe('dashboard API', () => {
           schedule: '0 15 2 * * *',
           settleSeconds: 20,
           stopTimeoutSeconds: 45,
+          volumeBackupMaxMib: 256,
         },
         system: expect.any(Object),
       },
@@ -2538,6 +2583,29 @@ describe('dashboard API', () => {
       status: 422,
     }));
 
+    expect(await client.request('PUT', '/api/v1/settings', {
+      cleanup: false,
+      healthTimeoutSeconds: 240,
+      labelMode: 'opt-in',
+      monitorOnly: true,
+      runOnStart: true,
+      schedule: '0 15 2 * * *',
+      settleSeconds: 20,
+      stopTimeoutSeconds: 45,
+      volumeBackupMaxMib: 1048577,
+    })).toEqual(expect.objectContaining({
+      body: {
+        error: expect.objectContaining({
+          code: 'invalid_request',
+          issues: expect.arrayContaining([expect.objectContaining({
+            field: 'volumeBackupMaxMib',
+            message: 'Use at most 1,048,576 MiB (1 TiB).',
+          })]),
+        }),
+      },
+      status: 422,
+    }));
+
     expect(await createClient(harness['baseUrl'], {
       Authorization: `Bearer ${reader['personalAccessToken']}`,
     }).request('GET', '/api/v1/auth/me')).toEqual(expect.objectContaining({
@@ -2573,6 +2641,360 @@ describe('dashboard API', () => {
       },
       status: 403,
     }));
+
+    return;
+  });
+
+  it('reads and saves Backup volumes of a container named like a built-in object property', async () => {
+    harness = await startHarness({
+      containers: [{
+        ...containers[0],
+        Id: `aaaaaaaaaaaa${'1'.repeat(52)}`,
+        Names: ['/toString'],
+        Image: 'nginx:1',
+        ImageID: 'sha256:1',
+        State: 'running',
+      }],
+      containerInspects: [{
+        ...containerInspects[0],
+        Id: `aaaaaaaaaaaa${'1'.repeat(52)}`,
+        Name: '/toString',
+        Image: 'sha256:1',
+        Config: { Image: 'nginx:1' },
+        HostConfig: { NetworkMode: 'bridge' },
+        NetworkSettings: { Networks: { bridge: {} } },
+        State: {
+          Running: true,
+          Status: 'running',
+        },
+      }],
+    });
+
+    const client: Tests_App_DashboardApi_ReadsAndSavesBackupVolumesOfAContainerNamedLikeABuiltInObjectProperty_Client = createClient(harness['baseUrl']);
+
+    await claim(client, harness);
+
+    expect(await client.request('GET', '/api/v1/containers')).toEqual(expect.objectContaining({
+      body: {
+        items: [expect.objectContaining({
+          backupVolumes: [],
+          name: 'toString',
+        })],
+      },
+      status: 200,
+    }));
+
+    expect(await client.request('GET', '/api/v1/containers/toString/backup-volumes')).toEqual(expect.objectContaining({
+      body: expect.objectContaining({
+        container: 'toString',
+        paths: [],
+      }),
+      status: 200,
+    }));
+
+    expect(await client.request('PUT', '/api/v1/containers/toString/backup-volumes', { paths: ['/data'] })).toEqual(expect.objectContaining({
+      body: expect.objectContaining({
+        container: 'toString',
+        paths: ['/data'],
+      }),
+      status: 200,
+    }));
+
+    expect(harness['state'].getBackupVolumeSelections()).toStrictEqual({ toString: ['/data'] });
+
+    expect(await client.request('GET', '/api/v1/containers')).toEqual(expect.objectContaining({
+      body: {
+        items: [expect.objectContaining({
+          backupVolumes: ['/data'],
+          name: 'toString',
+        })],
+      },
+      status: 200,
+    }));
+
+    return;
+  });
+
+  it('reads and saves the Backup volumes setting of one container', async () => {
+    harness = await startHarness();
+
+    const client: Tests_App_DashboardApi_ReadsAndSavesTheBackupVolumesSettingOfOneContainer_Client = createClient(harness['baseUrl']);
+    const reader: Tests_App_DashboardApi_ReadsAndSavesTheBackupVolumesSettingOfOneContainer_Reader = createToken(harness, 'Home Assistant', ['status:read']);
+
+    await claim(client, harness);
+
+    expect(await createClient(harness['baseUrl'], {
+      Authorization: `Bearer ${reader['personalAccessToken']}`,
+    }).request('GET', '/api/v1/containers/web/backup-volumes')).toEqual(expect.objectContaining({
+      body: {
+        container: 'web',
+        mounts: [
+          {
+            eligible: true,
+            path: '/data',
+            selected: false,
+            volumeName: 'web-data',
+          },
+          {
+            eligible: false,
+            path: '/media',
+            reason: 'Host folder, never backed up',
+            selected: false,
+          },
+        ],
+        paths: [],
+      },
+      status: 200,
+    }));
+
+    expect(await client.request('PUT', '/api/v1/containers/web/backup-volumes', { paths: ['/data/'] })).toEqual(expect.objectContaining({
+      body: {
+        container: 'web',
+        mounts: [
+          {
+            eligible: true,
+            path: '/data',
+            selected: true,
+            source: 'setting',
+            volumeName: 'web-data',
+          },
+          {
+            eligible: false,
+            path: '/media',
+            reason: 'Host folder, never backed up',
+            selected: false,
+          },
+        ],
+        paths: ['/data'],
+      },
+      status: 200,
+    }));
+
+    expect(harness['state'].getBackupVolumeSelections()).toStrictEqual({ web: ['/data'] });
+
+    expect(await client.request('GET', '/api/v1/containers')).toEqual(expect.objectContaining({
+      body: {
+        items: expect.arrayContaining([expect.objectContaining({
+          backupVolumes: ['/data'],
+          name: 'web',
+        })]),
+      },
+    }));
+
+    for (const refused of [
+      {
+        paths: ['/media'],
+        message: '/media can\'t be backed up: host folder, never backed up.',
+      },
+      {
+        paths: ['/missing'],
+        message: '/missing isn\'t mounted on web.',
+      },
+    ]) {
+      expect(await client.request('PUT', '/api/v1/containers/web/backup-volumes', { paths: refused['paths'] })).toEqual(expect.objectContaining({
+        body: {
+          error: {
+            code: 'invalid_request',
+            issues: [{
+              field: 'paths',
+              message: refused['message'],
+              path: ['paths'],
+            }],
+            message: refused['message'],
+          },
+        },
+        status: 422,
+      }));
+    }
+
+    expect((await client.request('PUT', '/api/v1/containers/web/backup-volumes', { paths: ['relative/path'] }))['status']).toBe(422);
+
+    expect(await client.request('PUT', '/api/v1/containers/ghost/backup-volumes', { paths: [] })).toEqual(expect.objectContaining({
+      body: {
+        error: {
+          code: 'container_not_found',
+          message: 'Outpost can\'t find a container named ghost.',
+        },
+      },
+      status: 404,
+    }));
+
+    expect((await createClient(harness['baseUrl'], {
+      Authorization: `Bearer ${reader['personalAccessToken']}`,
+    }).request('PUT', '/api/v1/containers/web/backup-volumes', { paths: [] }))['status']).toBe(403);
+
+    expect(harness['state'].getBackupVolumeSelections()).toStrictEqual({ web: ['/data'] });
+
+    expect((await client.request('PUT', '/api/v1/containers/web/backup-volumes', { paths: [] }))['status']).toBe(200);
+
+    expect(harness['state'].getBackupVolumeSelections()).toStrictEqual({});
+
+    return;
+  });
+
+  it('lists a saved path that is no longer mounted, clears it, and keeps choices for containers that are gone', async () => {
+    const inspects: Tests_App_DashboardApi_ListsASavedPathThatIsNoLongerMountedClearsItAndKeepsChoicesForContainersThatAreGone_Inspects = structuredClone(containerInspects);
+
+    harness = await startHarness({ containerInspects: inspects });
+
+    const client: Tests_App_DashboardApi_ListsASavedPathThatIsNoLongerMountedClearsItAndKeepsChoicesForContainersThatAreGone_Client = createClient(harness['baseUrl']);
+
+    await claim(client, harness);
+
+    harness['state'].setBackupVolumeSelections({
+      db: ['/data'],
+      gone: ['/data'],
+    });
+
+    expect((await client.request('PUT', '/api/v1/containers/web/backup-volumes', { paths: ['/data'] }))['status']).toBe(200);
+
+    // A container that is briefly removed, such as during "docker compose down", keeps its choice.
+    expect(harness['state'].getBackupVolumeSelections()).toStrictEqual({
+      db: ['/data'],
+      gone: ['/data'],
+      web: ['/data'],
+    });
+
+    // The container is recreated without its /data volume.
+    Reflect.set(inspects[0] ?? {}, 'Mounts', [{
+      Type: 'bind',
+      Source: '/srv/media',
+      Destination: '/media',
+      RW: true,
+    }]);
+
+    const staleMount: Tests_App_DashboardApi_ListsASavedPathThatIsNoLongerMountedClearsItAndKeepsChoicesForContainersThatAreGone_StaleMount = {
+      eligible: false,
+      path: '/data',
+      reason: 'No longer mounted',
+      selected: true,
+      source: 'setting',
+    };
+
+    expect(await client.request('GET', '/api/v1/containers/web/backup-volumes')).toEqual(expect.objectContaining({
+      body: {
+        container: 'web',
+        mounts: [
+          staleMount,
+          {
+            eligible: false,
+            path: '/media',
+            reason: 'Host folder, never backed up',
+            selected: false,
+          },
+        ],
+        paths: ['/data'],
+      },
+      status: 200,
+    }));
+
+    expect(await client.request('GET', '/api/v1/containers')).toEqual(expect.objectContaining({
+      body: {
+        items: expect.arrayContaining([expect.objectContaining({
+          backupVolumeMounts: expect.arrayContaining([staleMount]),
+          name: 'web',
+        })]),
+      },
+    }));
+
+    expect((await client.request('PUT', '/api/v1/containers/web/backup-volumes', { paths: ['/data'] }))['status']).toBe(422);
+
+    expect((await client.request('PUT', '/api/v1/containers/web/backup-volumes', { paths: [] }))['status']).toBe(200);
+
+    expect(harness['state'].getBackupVolumeSelections()).toStrictEqual({
+      db: ['/data'],
+      gone: ['/data'],
+    });
+
+    return;
+  });
+
+  it('refuses a new container past the 1000-container limit with a clear message', async () => {
+    const extraNames: Tests_App_DashboardApi_RefusesANewContainerPastThe1000ContainerLimitWithAClearMessage_ExtraNames = Array.from({ length: 1000 }, (_value, index) => `app-${String(index)}`);
+
+    harness = await startHarness({
+      containers: [
+        ...containers,
+        ...extraNames.map((extraName, index) => ({
+          Id: `${String(index).padStart(12, 'c')}${'3'.repeat(52)}`,
+          Names: [`/${extraName}`],
+          Image: 'example/app:1',
+          ImageID: 'sha256:3',
+          Labels: {},
+          State: 'exited',
+        })),
+      ],
+    });
+
+    const client: Tests_App_DashboardApi_RefusesANewContainerPastThe1000ContainerLimitWithAClearMessage_Client = createClient(harness['baseUrl']);
+    const message: Tests_App_DashboardApi_RefusesANewContainerPastThe1000ContainerLimitWithAClearMessage_Message = 'Outpost keeps Backup volumes for up to 1000 containers. Clear the setting on a container you no longer use, then save again.';
+
+    await claim(client, harness);
+
+    harness['state'].setBackupVolumeSelections(Object.fromEntries(extraNames.map((extraName) => [
+      extraName,
+      ['/data'],
+    ])));
+
+    expect(await client.request('PUT', '/api/v1/containers/web/backup-volumes', { paths: ['/data'] })).toEqual(expect.objectContaining({
+      body: {
+        error: {
+          code: 'invalid_request',
+          issues: [{
+            field: 'paths',
+            message,
+            path: ['paths'],
+          }],
+          message,
+        },
+      },
+      status: 422,
+    }));
+
+    expect(Object.keys(harness['state'].getBackupVolumeSelections())).toHaveLength(1000);
+
+    expect(harness['state'].getBackupVolumeSelections()['web']).toBeUndefined();
+
+    return;
+  });
+
+  it('stores only the paths the label does not already set', async () => {
+    harness = await startHarness({
+      containerInspects: containerInspects.map((containerInspect) => ((containerInspect['Name'] === '/web') ? {
+        ...containerInspect,
+        Mounts: [
+          ...(containerInspect['Mounts'] ?? []),
+          {
+            Type: 'volume',
+            Name: 'web-logs',
+            Destination: '/logs',
+            RW: true,
+          },
+        ],
+      } : containerInspect)),
+      containers: containers.map((container) => ((container['Names'][0] === '/web') ? {
+        ...container,
+        Labels: { 'io.cbnventures.outpost.backup-volumes': '/data' },
+      } : container)),
+    });
+
+    const client: Tests_App_DashboardApi_StoresOnlyThePathsTheLabelDoesNotAlreadySet_Client = createClient(harness['baseUrl']);
+
+    await claim(client, harness);
+
+    expect(await client.request('PUT', '/api/v1/containers/web/backup-volumes', {
+      paths: [
+        '/data',
+        '/logs',
+      ],
+    })).toEqual(expect.objectContaining({
+      body: expect.objectContaining({
+        paths: ['/logs'],
+      }),
+      status: 200,
+    }));
+
+    expect(harness['state'].getBackupVolumeSelections()).toStrictEqual({ web: ['/logs'] });
 
     return;
   });
@@ -4167,6 +4589,7 @@ describe('backup', () => {
         schedule: '0 0 4 * * *',
         settleSeconds: 10,
         stopTimeoutSeconds: 30,
+        volumeBackupMaxMib: 512,
       },
       version: 1,
     };

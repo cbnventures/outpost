@@ -35,6 +35,9 @@ import type {
   SelfUpdate_HandOver_Returns,
   SelfUpdate_HandOver_Row,
   SelfUpdate_HandOver_Trigger,
+  SelfUpdate_HelperUpdaterOptions_Pending,
+  SelfUpdate_HelperUpdaterOptions_Returns,
+  SelfUpdate_HelperUpdaterOptions_Updater,
   SelfUpdate_MountBind_Mount,
   SelfUpdate_MountBind_Returns,
   SelfUpdate_MountBind_Source,
@@ -162,6 +165,28 @@ export function planHelper(container: SelfUpdate_PlanHelper_Container, helperIma
 }
 
 /**
+ * Self Update - Helper Updater Options.
+ *
+ * The helper's update options with the volume backup limit and the Backup
+ * volumes setting the outgoing Outpost saved in the self-update file. A file
+ * from an older Outpost has neither, so the helper keeps its defaults.
+ *
+ * @param {SelfUpdate_HelperUpdaterOptions_Updater} updater - Updater.
+ * @param {SelfUpdate_HelperUpdaterOptions_Pending} pending - Pending.
+ *
+ * @returns {SelfUpdate_HelperUpdaterOptions_Returns}
+ *
+ * @since 1.3.0
+ */
+export function helperUpdaterOptions(updater: SelfUpdate_HelperUpdaterOptions_Updater, pending: SelfUpdate_HelperUpdaterOptions_Pending): SelfUpdate_HelperUpdaterOptions_Returns {
+  return {
+    ...updater,
+    ...((pending['volumeBackupMaxMib'] === undefined) ? {} : { volumeBackupMaxMib: pending['volumeBackupMaxMib'] }),
+    ...((pending['backupVolumes'] === undefined || pending['backupVolumes'].length === 0) ? {} : { backupVolumeSelections: { [pending['containerName']]: pending['backupVolumes'] } }),
+  };
+}
+
+/**
  * Self Update - Hand Over.
  *
  * Starts the helper that swaps Outpost's container and waits for it. The helper
@@ -230,6 +255,8 @@ export async function handOver(request: SelfUpdate_HandOver_Request, trigger: Se
       results: request['results'],
       startedAt: request['startedAt'],
       trigger,
+      volumeBackupMaxMib: context['settings']['volumeBackupMaxMib'],
+      backupVolumes: request['backupVolumes'] ?? [],
     },
   });
 

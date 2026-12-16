@@ -5,6 +5,7 @@ import {
 
 import { toDataURL } from 'qrcode';
 
+import { backupVolumeRefusal } from './src/lib/backup-volume-refusal.js';
 import {
   administratorUsernamePattern,
   containerIdPattern,
@@ -28,10 +29,13 @@ import type {
   MockApi_At_Returns,
   MockApi_BackupGrants,
   MockApi_BackupPasskeyCeremonies,
+  MockApi_BackupVolumeSelections,
   MockApi_Broadcast_Data,
   MockApi_Broadcast_Event,
   MockApi_Broadcast_Returns,
   MockApi_CheckedContainers_Returns,
+  MockApi_ChosenBackupPaths_ContainerName,
+  MockApi_ChosenBackupPaths_Returns,
   MockApi_ContainerRows_Report,
   MockApi_ContainerRows_Result,
   MockApi_ContainerRows_Returns,
@@ -39,6 +43,12 @@ import type {
   MockApi_Containers,
   MockApi_Day,
   MockApi_DebugLogging,
+  MockApi_DescribeBackupVolumeMounts_Chosen,
+  MockApi_DescribeBackupVolumeMounts_Container,
+  MockApi_DescribeBackupVolumeMounts_MockMounts,
+  MockApi_DescribeBackupVolumeMounts_Returns,
+  MockApi_DescribeBackupVolumeMounts_SettingPaths,
+  MockApi_DescribeBackupVolumeMounts_Source,
   MockApi_Digest_Returns,
   MockApi_Digest_Value,
   MockApi_EventClients,
@@ -66,6 +76,8 @@ import type {
   MockApi_HandleRequest_ClaimUsername,
   MockApi_HandleRequest_Code,
   MockApi_HandleRequest_ContainerId,
+  MockApi_HandleRequest_ContainerName,
+  MockApi_HandleRequest_Described,
   MockApi_HandleRequest_Document,
   MockApi_HandleRequest_DocumentSettings,
   MockApi_HandleRequest_Duplicate,
@@ -85,6 +97,7 @@ import type {
   MockApi_HandleRequest_ImportedNotification,
   MockApi_HandleRequest_ImportedSecretEntry,
   MockApi_HandleRequest_ImportedSections,
+  MockApi_HandleRequest_ImportedSettings,
   MockApi_HandleRequest_ImportSummary,
   MockApi_HandleRequest_Index,
   MockApi_HandleRequest_Issues,
@@ -93,6 +106,8 @@ import type {
   MockApi_HandleRequest_LoginUsername,
   MockApi_HandleRequest_Method,
   MockApi_HandleRequest_MeUsername,
+  MockApi_HandleRequest_MockContainer,
+  MockApi_HandleRequest_MockMount,
   MockApi_HandleRequest_NewUsername,
   MockApi_HandleRequest_Notification,
   MockApi_HandleRequest_NotificationInput,
@@ -125,10 +140,12 @@ import type {
   MockApi_HandleRequest_Password,
   MockApi_HandleRequest_Path,
   MockApi_HandleRequest_Plaintext,
+  MockApi_HandleRequest_PluralSuffix,
   MockApi_HandleRequest_PreviewSections,
   MockApi_HandleRequest_Principal,
   MockApi_HandleRequest_Purpose,
   MockApi_HandleRequest_RecoveryCode,
+  MockApi_HandleRequest_Refusal,
   MockApi_HandleRequest_Registry,
   MockApi_HandleRequest_RegistryHosts,
   MockApi_HandleRequest_RegistryInputResult,
@@ -138,6 +155,8 @@ import type {
   MockApi_HandleRequest_RejectUnknown_Extra,
   MockApi_HandleRequest_RejectUnknown_Returns,
   MockApi_HandleRequest_Request,
+  MockApi_HandleRequest_RequestedPathList,
+  MockApi_HandleRequest_RequestedPaths,
   MockApi_HandleRequest_RequireScope,
   MockApi_HandleRequest_RequireScope_Returns,
   MockApi_HandleRequest_RequireScope_Scope,
@@ -168,9 +187,12 @@ import type {
   MockApi_LastCheckDay,
   MockApi_LastError,
   MockApi_LiveResult_Action,
+  MockApi_LiveResult_Blocked,
   MockApi_LiveResult_Container,
+  MockApi_LiveResult_Reason,
   MockApi_LiveResult_Result,
   MockApi_LiveResult_Returns,
+  MockApi_LiveResult_Source,
   MockApi_LiveUpdates,
   MockApi_LongContainer,
   MockApi_MetricsText_LastReport,
@@ -587,6 +609,103 @@ const day: MockApi_Day = 24 * 60 * minute;
 const startedAt: MockApi_StartedAt = Date.now();
 
 /**
+ * Mock API - Backup Volume Selections.
+ *
+ * The Backup volumes setting chosen on the Containers page, by container
+ * name, kept only while the mock server runs.
+ *
+ * @since 1.3.0
+ */
+const backupVolumeSelections: MockApi_BackupVolumeSelections = {
+  'immich-server': [
+    '/logs',
+    '/old-data',
+  ],
+};
+
+/**
+ * Mock API - Chosen Backup Paths.
+ *
+ * Reads the paths saved under Backup volumes for one container. Only the
+ * container's own entry counts, like the production lookup.
+ *
+ * @param {MockApi_ChosenBackupPaths_ContainerName} containerName - Container name.
+ *
+ * @returns {MockApi_ChosenBackupPaths_Returns}
+ *
+ * @since 1.3.0
+ */
+const chosenBackupPaths = (containerName: MockApi_ChosenBackupPaths_ContainerName): MockApi_ChosenBackupPaths_Returns => ((Object.hasOwn(backupVolumeSelections, containerName) === true) ? backupVolumeSelections[containerName] ?? [] : []);
+
+/**
+ * Mock API - Describe Backup Volume Mounts.
+ *
+ * Lists one mock container's mounts in the shape the production backup
+ * volumes route returns, marking label paths and the paths chosen here,
+ * plus chosen and label paths the container doesn't mount.
+ *
+ * @param {MockApi_DescribeBackupVolumeMounts_Container} container - Container.
+ *
+ * @returns {MockApi_DescribeBackupVolumeMounts_Returns}
+ *
+ * @since 1.3.0
+ */
+const describeBackupVolumeMounts = (container: MockApi_DescribeBackupVolumeMounts_Container): MockApi_DescribeBackupVolumeMounts_Returns => {
+  const mounts: MockApi_DescribeBackupVolumeMounts_MockMounts = container['backupVolumeMounts'] ?? [];
+  const settingPaths: MockApi_DescribeBackupVolumeMounts_SettingPaths = chosenBackupPaths(container['name']);
+  const described: MockApi_DescribeBackupVolumeMounts_Returns = mounts.map((mount) => {
+    const chosen: MockApi_DescribeBackupVolumeMounts_Chosen = settingPaths.includes(mount['path']);
+    let source: MockApi_DescribeBackupVolumeMounts_Source = undefined;
+
+    if (mount['label'] === true) {
+      source = 'label';
+    } else if (chosen === true) {
+      source = 'setting';
+    }
+
+    return {
+      eligible: mount['eligible'],
+      path: mount['path'],
+      ...((mount['reason'] === undefined) ? {} : { reason: mount['reason'] }),
+      selected: source !== undefined,
+      ...((source === undefined) ? {} : { source }),
+      ...((mount['volumeName'] === undefined) ? {} : { volumeName: mount['volumeName'] }),
+    };
+  });
+
+  // Like the production route, a label path the container doesn't mount is listed as one that can't be backed up.
+  for (const labelPath of container['backupVolumes'] ?? []) {
+    if (mounts.some((mount) => mount['path'] === labelPath) === false) {
+      described.push({
+        eligible: false,
+        path: labelPath,
+        reason: 'Not mounted',
+        selected: true,
+        source: 'label',
+      });
+    }
+  }
+
+  // Like the production route, a saved path the container no longer mounts stays listed so it can be cleared.
+  for (const settingPath of settingPaths) {
+    if (
+      mounts.some((mount) => mount['path'] === settingPath) === false
+      && (container['backupVolumes'] ?? []).includes(settingPath) === false
+    ) {
+      described.push({
+        eligible: false,
+        path: settingPath,
+        reason: 'No longer mounted',
+        selected: true,
+        source: 'setting',
+      });
+    }
+  }
+
+  return described.sort((left, right) => left['path'].localeCompare(right['path']));
+};
+
+/**
  * Mock API - Settings.
  *
  * Stores this module-level value in one named location.
@@ -604,6 +723,7 @@ const settings: MockApi_Settings = {
     schedule: '0 0 4 * * *',
     settleSeconds: 10,
     stopTimeoutSeconds: 30,
+    volumeBackupMaxMib: 512,
   },
   system: {
     dataDirectory: '/config',
@@ -793,9 +913,11 @@ const containers: MockApi_Containers = [
       ],
     },
     id: '1b2c3d4e5f60',
+    databaseImage: true,
     image: 'postgres:16-alpine',
     managed: true,
-    monitorOnly: false,
+    monitorOnly: true,
+    monitorOnlyReason: 'database-default',
     name: 'nextcloud-db',
     note: 'Managed',
   },
@@ -810,6 +932,32 @@ const containers: MockApi_Containers = [
         'New container did not become healthy within 900s; rolled back to the previous container',
       ],
     },
+    backupVolumeMounts: [
+      {
+        eligible: false,
+        label: true,
+        path: '/import',
+        reason: 'Host folder, never backed up',
+      },
+      {
+        eligible: false,
+        path: '/logs',
+        reason: 'Also used by jellyfin',
+        volumeName: 'media-logs',
+      },
+      {
+        eligible: false,
+        path: '/seed',
+        reason: 'Read-only',
+        volumeName: 'immich-seed',
+      },
+      {
+        eligible: true,
+        path: '/usr/src/app/upload',
+        volumeName: 'immich-upload',
+      },
+    ],
+    backupVolumes: ['/import'],
     id: '7e1f0a9b8c2d',
     image: 'ghcr.io/immich-app/immich-server:release',
     managed: true,
@@ -832,6 +980,23 @@ const containers: MockApi_Containers = [
         `New digest ${fakeDigest('jellyfin-10.10.3')}`,
       ],
     },
+    backupVolumeMounts: [
+      {
+        eligible: true,
+        path: '/cache',
+        volumeName: 'jellyfin-cache',
+      },
+      {
+        eligible: true,
+        path: '/config',
+        volumeName: 'jellyfin-config',
+      },
+      {
+        eligible: false,
+        path: '/media',
+        reason: 'Host folder, never backed up',
+      },
+    ],
     id: '3c4d5e6f7a8b',
     image: 'jellyfin/jellyfin:10.10',
     managed: true,
@@ -840,6 +1005,13 @@ const containers: MockApi_Containers = [
     note: 'Managed',
   },
   {
+    backupVolumeMounts: [{
+      eligible: true,
+      label: true,
+      path: '/config',
+      volumeName: 'home-assistant-config',
+    }],
+    backupVolumes: ['/config'],
     history: {},
     id: '5d6e7f8a9b0c',
     image: 'ghcr.io/home-assistant/home-assistant:stable',
@@ -1859,8 +2031,15 @@ const containerRows = (): MockApi_ContainerRows_Returns => {
       lastDetail: (result !== undefined) ? result['detail'] : undefined,
       lastSummary: (result !== undefined) ? result['summary'] : undefined,
       lastStatus: (result !== undefined) ? result['status'] : undefined,
+      backupVolumes: [
+        ...(container['backupVolumes'] ?? []),
+        ...chosenBackupPaths(container['name']).filter((path) => (container['backupVolumes'] ?? []).includes(path) === false),
+      ],
+      backupVolumeMounts: describeBackupVolumeMounts(container),
+      databaseImage: container['databaseImage'] ?? false,
       managed: container['managed'],
       monitorOnly: container['monitorOnly'],
+      monitorOnlyReason: container['monitorOnlyReason'] ?? ((container['monitorOnly'] === true) ? 'label' : null),
       name: container['name'],
       note: container['note'],
       self: container['self'] ?? false,
@@ -1949,6 +2128,26 @@ const broadcast = (event: MockApi_Broadcast_Event, data: MockApi_Broadcast_Data)
  */
 const liveResult = (container: MockApi_LiveResult_Container, action: MockApi_LiveResult_Action): MockApi_LiveResult_Returns => {
   const result: MockApi_LiveResult_Result = resultFor(container, 0);
+
+  // Like the production updater, a chosen path that can't be backed up stops the update before anything changes.
+  const blocked: MockApi_LiveResult_Blocked = describeBackupVolumeMounts(container).find((mount) => mount['selected'] === true && mount['reason'] !== undefined);
+
+  if (
+    action === 'update'
+    && settings['runtime']['monitorOnly'] === false
+    && container['monitorOnly'] === false
+    && blocked !== undefined
+  ) {
+    const source: MockApi_LiveResult_Source = (blocked['source'] === 'label') ? 'io.cbnventures.outpost.backup-volumes' : 'Backup volumes setting';
+    const reason: MockApi_LiveResult_Reason = blocked['reason'] ?? '';
+
+    return {
+      container: result['container'],
+      detail: `Invalid ${source} path "${blocked['path']}" on ${container['name']}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}. Outpost did not stop or remove any container`,
+      image: result['image'],
+      status: 'failed',
+    };
+  }
 
   if (container['name'] === 'immich-server') {
     if (action === 'check' || settings['runtime']['monitorOnly'] === true) {
@@ -2621,6 +2820,71 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
     return true;
   }
 
+  if (
+    (
+      method === 'GET'
+      || method === 'PUT'
+    )
+    && path.startsWith('/api/v1/containers/') === true
+    && path.endsWith('/backup-volumes') === true
+  ) {
+    const containerName: MockApi_HandleRequest_ContainerName = decodeURIComponent(path.slice('/api/v1/containers/'.length, -'/backup-volumes'.length));
+    const container: MockApi_HandleRequest_MockContainer = containers.find((candidate) => candidate['name'] === containerName);
+
+    if (method === 'GET' && requireScope('status:read') === false) {
+      return true;
+    }
+
+    if (method === 'PUT' && principal['kind'] === 'token') {
+      sendError(response, 403, 'session_required', 'An administrator browser session is required.');
+
+      return true;
+    }
+
+    if (container === undefined) {
+      sendError(response, 404, 'container_not_found', `Outpost can't find a container named ${containerName}.`);
+
+      return true;
+    }
+
+    if (method === 'PUT') {
+      const requestedPaths: MockApi_HandleRequest_RequestedPaths = (Array.isArray(body['paths']) === true) ? Array.from(Object(body['paths']) as MockApi_HandleRequest_RequestedPathList, (requested) => String(requested)) : [];
+      const savedPaths: MockApi_HandleRequest_RequestedPaths = [];
+
+      // Like the production route, paths are checked against the described mounts, so a stale saved path is refused by name.
+      const described: MockApi_HandleRequest_Described = describeBackupVolumeMounts(container);
+
+      for (const requestedPath of requestedPaths) {
+        const mount: MockApi_HandleRequest_MockMount = described.find((candidate) => candidate['path'] === requestedPath);
+        const refusal: MockApi_HandleRequest_Refusal = backupVolumeRefusal(containerName, requestedPath, mount);
+
+        if (refusal !== undefined) {
+          sendIssues(response, 422, 'invalid_request', [fieldIssue('paths', refusal)]);
+
+          return true;
+        }
+
+        if (
+          mount !== undefined
+          && mount['source'] !== 'label'
+          && savedPaths.includes(requestedPath) === false
+        ) {
+          savedPaths.push(requestedPath);
+        }
+      }
+
+      Reflect.set(backupVolumeSelections, containerName, savedPaths);
+    }
+
+    sendJSON(response, 200, {
+      container: containerName,
+      mounts: describeBackupVolumeMounts(container),
+      paths: chosenBackupPaths(containerName),
+    });
+
+    return true;
+  }
+
   if (method === 'GET' && path === '/api/v1/settings') {
     if (requireScope('status:read') === true) {
       sendJSON(response, 200, settings);
@@ -2645,6 +2909,7 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
       'schedule',
       'settleSeconds',
       'stopTimeoutSeconds',
+      'volumeBackupMaxMib',
     ];
     const issues: MockApi_HandleRequest_Issues = unknownFields(body, allowed);
 
@@ -2666,6 +2931,12 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
       if (Number.isInteger(body[field]) === false || Number(body[field]) <= 0) {
         issues.push(fieldIssue(field, 'Use a positive whole number.'));
       }
+    }
+
+    if (Number.isInteger(body['volumeBackupMaxMib']) === false || Number(body['volumeBackupMaxMib']) < 1) {
+      issues.push(fieldIssue('volumeBackupMaxMib', 'Use at least 1 MiB.'));
+    } else if (Number(body['volumeBackupMaxMib']) > 1048576) {
+      issues.push(fieldIssue('volumeBackupMaxMib', 'Use at most 1,048,576 MiB (1 TiB).'));
     }
 
     if (body['labelMode'] !== 'opt-in' && body['labelMode'] !== 'opt-out') {
@@ -2691,6 +2962,7 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
       schedule: String(body['schedule']),
       settleSeconds: Number(body['settleSeconds']),
       stopTimeoutSeconds: Number(body['stopTimeoutSeconds']),
+      volumeBackupMaxMib: Number(body['volumeBackupMaxMib']),
     };
     sendJSON(response, 200, settings);
 
@@ -3059,7 +3331,10 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
     };
 
     if (sections['settings'] === true) {
-      document.settings = { ...settings['runtime'] };
+      document.settings = {
+        ...settings['runtime'],
+        backupVolumes: { ...backupVolumeSelections },
+      };
     }
 
     if (sections['registries'] === true) {
@@ -3132,7 +3407,7 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
 
     if (document['settings'] !== undefined) {
       sections.push({
-        file: '8 settings',
+        file: '9 settings',
         here: 'Current settings',
         id: 'settings',
         label: 'Settings',
@@ -3141,9 +3416,12 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
     }
 
     if (document['registries'] !== undefined) {
+      const fileSuffix: MockApi_HandleRequest_PluralSuffix = (fileRegistries.length === 1) ? '' : 's';
+      const hereSuffix: MockApi_HandleRequest_PluralSuffix = (registries.length === 1) ? '' : 's';
+
       sections.push({
-        file: `${String(fileRegistries.length)} registry sign-ins`,
-        here: `${String(registries.length)} registry sign-ins`,
+        file: `${String(fileRegistries.length)} registry sign-in${fileSuffix}`,
+        here: `${String(registries.length)} registry sign-in${hereSuffix}`,
         id: 'registries',
         label: 'Registries',
         willImport: true,
@@ -3151,9 +3429,12 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
     }
 
     if (document['notifications'] !== undefined) {
+      const fileSuffix: MockApi_HandleRequest_PluralSuffix = (fileTargets.length === 1) ? '' : 's';
+      const hereSuffix: MockApi_HandleRequest_PluralSuffix = (notifications.length === 1) ? '' : 's';
+
       sections.push({
-        file: `${String(fileTargets.length)} targets`,
-        here: `${String(notifications.length)} targets`,
+        file: `${String(fileTargets.length)} target${fileSuffix}`,
+        here: `${String(notifications.length)} target${hereSuffix}`,
         id: 'notifications',
         label: 'Notifications',
         willImport: true,
@@ -3161,9 +3442,12 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
     }
 
     if (document['accessTokens'] !== undefined) {
+      const fileSuffix: MockApi_HandleRequest_PluralSuffix = (fileTokens.length === 1) ? '' : 's';
+      const hereSuffix: MockApi_HandleRequest_PluralSuffix = (tokens.length === 1) ? '' : 's';
+
       sections.push({
-        file: `${String(fileTokens.length)} tokens`,
-        here: `${String(tokens.length)} tokens`,
+        file: `${String(fileTokens.length)} token${fileSuffix}`,
+        here: `${String(tokens.length)} token${hereSuffix}`,
         id: 'accessTokens',
         label: 'Access tokens',
         willImport: true,
@@ -3172,6 +3456,7 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
 
     sendJSON(response, 200, {
       appVersion: document['appVersion'],
+      backupVolumes: backupVolumeSelections,
       exportedAt: document['exportedAt'],
       sections,
       summary: {
@@ -3252,8 +3537,25 @@ const handleRequest = async (request: MockApi_HandleRequest_Request, response: M
     const documentSettings: MockApi_HandleRequest_DocumentSettings = document['settings'];
 
     if (documentSettings !== undefined) {
-      summary['settings'].changed = Object.keys(documentSettings).filter((key) => documentSettings[key as MockApi_HandleRequest_SettingsKey] !== settings['runtime'][key as MockApi_HandleRequest_SettingsKey]).length;
-      settings.runtime = { ...documentSettings };
+      const importedSettings: MockApi_HandleRequest_ImportedSettings = { ...documentSettings };
+
+      // Like the production import, Backup volumes leave the runtime settings and replace the saved choices.
+      Reflect.deleteProperty(importedSettings, 'backupVolumes');
+
+      summary['settings'].changed = Object.keys(importedSettings).filter((key) => importedSettings[key as MockApi_HandleRequest_SettingsKey] !== settings['runtime'][key as MockApi_HandleRequest_SettingsKey]).length;
+      settings.runtime = { ...importedSettings };
+
+      // A file from a release without the Backup volumes setting leaves the current choices alone.
+      if (documentSettings['backupVolumes'] !== undefined) {
+        for (const containerName of Object.keys(backupVolumeSelections)) {
+          Reflect.deleteProperty(backupVolumeSelections, containerName);
+        }
+
+        Object.assign(backupVolumeSelections, documentSettings['backupVolumes']);
+
+        summary['settings'].changed += 1;
+      }
+
       importedSections.push('settings');
     }
 

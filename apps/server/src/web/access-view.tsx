@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import {
+  useRef,
+  useState,
+} from 'react';
 
 import { ConfirmDialog } from '@/web/confirm-dialog.tsx';
 import {
@@ -32,12 +35,15 @@ import type {
   Web_AccessView_AccessView_ExpiryLabel,
   Web_AccessView_AccessView_ExpiryLabel_Returns,
   Web_AccessView_AccessView_ExpiryLabel_Token,
+  Web_AccessView_AccessView_Heading,
+  Web_AccessView_AccessView_HeadingRef,
   Web_AccessView_AccessView_OnCreateToken,
   Web_AccessView_AccessView_OnRevokeToken,
   Web_AccessView_AccessView_OnUpdateToken,
   Web_AccessView_AccessView_Props,
   Web_AccessView_AccessView_Returns,
   Web_AccessView_AccessView_Revoke,
+  Web_AccessView_AccessView_Revoke_Heading,
   Web_AccessView_AccessView_Revoke_Returns,
   Web_AccessView_AccessView_Revoke_Token,
   Web_AccessView_AccessView_Revoking,
@@ -146,6 +152,7 @@ export const AccessView = (props: Web_AccessView_AccessView_Props): Web_AccessVi
   const copied: Web_AccessView_AccessView_Copied = copiedState[0];
   const setCopied: Web_AccessView_AccessView_SetCopied = copiedState[1];
   const baseUrl: Web_AccessView_AccessView_BaseUrl = window.location.origin;
+  const headingRef: Web_AccessView_AccessView_HeadingRef = useRef<Web_AccessView_AccessView_Heading>(null);
 
   /**
    * Access View - Copy Value.
@@ -189,6 +196,13 @@ export const AccessView = (props: Web_AccessView_AccessView_Props): Web_AccessVi
       await onRevokeToken(token['id']);
       setRevoking(null);
       showToast(`${token['name']} revoked.`, true);
+
+      // The Revoke button that opened the dialog went with its row, so focus moves to the section heading.
+      const heading: Web_AccessView_AccessView_Revoke_Heading = headingRef.current;
+
+      if (heading !== null) {
+        heading.focus();
+      }
     } catch (caughtError) {
       setError((caughtError instanceof Error) ? caughtError.message : 'The token could not be revoked.');
     } finally {
@@ -245,7 +259,7 @@ export const AccessView = (props: Web_AccessView_AccessView_Props): Web_AccessVi
       <div className="panel">
         <section className="form-section">
           <div className="form-section-head">
-            <h2>Tokens</h2>
+            <h2 ref={headingRef} tabIndex={-1}>Tokens</h2>
             <span>{`${tokens.length} ${tokensNoun}`}</span>
           </div>
           {(tokens.length === 0) ? (

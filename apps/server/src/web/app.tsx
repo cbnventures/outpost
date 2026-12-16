@@ -21,6 +21,7 @@ import {
   revokeToken,
   startCheck,
   startUpdate,
+  updateBackupVolumes,
   updateSettings,
   updateToken,
 } from '@/web/api.ts';
@@ -915,6 +916,11 @@ export const App = (): Web_App_App_Returns => {
             containers={containers}
             error={containersError}
             onRefresh={loadContainers}
+            onSaveBackupVolumes={async (name, paths) => {
+              await updateBackupVolumes(name, paths);
+
+              return;
+            }}
             onStartCheck={runCheck}
             onStartUpdate={runUpdate}
             overview={overview}

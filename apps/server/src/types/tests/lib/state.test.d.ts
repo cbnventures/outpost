@@ -88,23 +88,6 @@ export type Tests_Lib_State_FirstRunSetup_ClaimsTheInstallationOnceWithThePrinte
 export type Tests_Lib_State_FirstRunSetup_ClaimsTheInstallationOnceWithThePrintedSetupCode_Result = Awaited<Lib_State_Runner_ClaimInstallation_Returns>;
 
 /**
- * Tests - Lib - State - First Run Setup - Refuses A Setup Code That Expired Or Was Replaced.
- *
- * @since 1.0.0
- */
-export type Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_Clock_Value = number;
-
-export type Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_Clock = {
-  value: Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_Clock_Value;
-};
-
-export type Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_State = State;
-
-export type Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_First = Lib_State_Runner_PrepareSetupClaim_Returns;
-
-export type Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_Second = Lib_State_Runner_PrepareSetupClaim_Returns;
-
-/**
  * Tests - Lib - State - First Run Setup - Keeps The Notice Until It Is Dismissed.
  *
  * @since 1.0.0
@@ -152,6 +135,23 @@ export type Tests_Lib_State_FirstRunSetup_MakesANewKeyQuietlyWhenNothingUsedTheO
 export type Tests_Lib_State_FirstRunSetup_MakesANewKeyQuietlyWhenNothingUsedTheOldOne_Reopened = State;
 
 /**
+ * Tests - Lib - State - First Run Setup - Refuses A Setup Code That Expired Or Was Replaced.
+ *
+ * @since 1.0.0
+ */
+export type Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_Clock_Value = number;
+
+export type Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_Clock = {
+  value: Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_Clock_Value;
+};
+
+export type Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_State = State;
+
+export type Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_First = Lib_State_Runner_PrepareSetupClaim_Returns;
+
+export type Tests_Lib_State_FirstRunSetup_RefusesASetupCodeThatExpiredOrWasReplaced_Second = Lib_State_Runner_PrepareSetupClaim_Returns;
+
+/**
  * Tests - Lib - State - First Run Setup - Starts Without An Account And Keeps A Generated Key Beside The Data.
  *
  * @since 1.0.0
@@ -182,11 +182,122 @@ export type Tests_Lib_State_FirstRunSetup_StopsOnAKeyFileFromAnotherDatabaseOrAD
 export type Tests_Lib_State_FirstRunSetup_StopsOnAKeyFileFromAnotherDatabaseOrADamagedOne_KeyPath = string;
 
 /**
+ * Tests - Lib - State - First-run Setup - Takes Notification Secrets With A Lost Key.
+ *
+ * @since 1.0.0
+ */
+export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_State = State;
+
+export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_Administrator = Lib_State_Runner_GetAdministrator_Returns;
+
+export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_KeyPath = string;
+
+export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_Chat = Lib_State_Runner_CreateNotificationTarget_Returns;
+
+export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_Phone = Lib_State_Runner_CreateNotificationTarget_Returns;
+
+export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_Stderr = MockInstance<typeof process.stderr.write>;
+
+export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_Reopened = State;
+
+/**
+ * Tests - Lib - State - First-run Setup - Takes Registry Passwords With A Lost Key And Keeps The Sign Ins.
+ *
+ * @since 1.0.0
+ */
+export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_State = State;
+
+export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_Administrator = Lib_State_Runner_GetAdministrator_Returns;
+
+export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_KeyPath = string;
+
+export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_Ghcr = Lib_State_Runner_CreateRegistry_Returns;
+
+export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_DockerHub = Lib_State_Runner_CreateRegistry_Returns;
+
+export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_Example = Lib_State_Runner_CreateRegistry_Returns;
+
+export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_Stderr = MockInstance<typeof process.stderr.write>;
+
+export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_Reopened = State;
+
+/**
  * Tests - Lib - State - Get Data Directory.
  *
  * @since 1.0.0
  */
 export type Tests_Lib_State_GetDataDirectory_Returns = string;
+
+/**
+ * Tests - Lib - State - Notification Destinations.
+ *
+ * @since 1.0.0
+ */
+export type Tests_Lib_State_NotificationDestinations_SealsSecretsAndKeepsThemThroughAnEditThatLeavesThemBlank_State = State;
+
+export type Tests_Lib_State_NotificationDestinations_SealsSecretsAndKeepsThemThroughAnEditThatLeavesThemBlank_Created = Lib_State_Runner_CreateNotificationTarget_Returns;
+
+/**
+ * Tests - Lib - State - Registry Sign-ins - Keeps Earlier Notices When An Older Database Gains Sign Ins.
+ *
+ * @since 1.0.0
+ */
+export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_State = State;
+
+export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Administrator = Lib_State_Runner_GetAdministrator_Returns;
+
+export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Database = DatabaseSync;
+
+export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Reopened = State;
+
+/**
+ * Tests - Lib - State - Registry Sign-ins - Seals Passwords And Finds Every Docker Hub Name.
+ *
+ * @since 1.0.0
+ */
+export type Tests_Lib_State_RegistrySignIns_SealsPasswordsAndFindsEveryDockerHubName_State = State;
+
+export type Tests_Lib_State_RegistrySignIns_SealsPasswordsAndFindsEveryDockerHubName_DockerHub = Lib_State_Runner_CreateRegistry_Returns;
+
+export type Tests_Lib_State_RegistrySignIns_SealsPasswordsAndFindsEveryDockerHubName_Ghcr = Lib_State_Runner_CreateRegistry_Returns;
+
+/**
+ * Tests - Lib - State - Rejected Images - Remembers Rolled Back Images.
+ *
+ * @since 1.0.3
+ */
+export type Tests_Lib_State_RejectedImages_RemembersRolledBackImages_State = State;
+
+export type Tests_Lib_State_RejectedImages_RemembersRolledBackImages_Reopened = State;
+
+/**
+ * Tests - Lib - State - Runtime Settings - Keeps Debug Logging Across Restarts.
+ *
+ * @since 1.1.0
+ */
+export type Tests_Lib_State_RuntimeSettings_KeepsDebugLoggingAcrossRestarts_State = State;
+
+export type Tests_Lib_State_RuntimeSettings_KeepsDebugLoggingAcrossRestarts_Reopened = State;
+
+/**
+ * Tests - Lib - State - Runtime Settings - Keeps The Backup Volumes Chosen For Each Container By Name Across Restarts.
+ *
+ * @since 1.3.0
+ */
+export type Tests_Lib_State_RuntimeSettings_KeepsTheBackupVolumesChosenForEachContainerByNameAcrossRestarts_State = State;
+
+export type Tests_Lib_State_RuntimeSettings_KeepsTheBackupVolumesChosenForEachContainerByNameAcrossRestarts_Reopened = State;
+
+/**
+ * Tests - Lib - State - Runtime Settings - Seeds And Persists Runtime Settings.
+ *
+ * @since 1.0.0
+ */
+export type Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_State = State;
+
+export type Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_Settings = Shared_RuntimeSettings;
+
+export type Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_Reopened = State;
 
 /**
  * Tests - Lib - State - Sign In State - Discards A Second Factor Challenge After Five Wrong Codes.
@@ -288,105 +399,3 @@ export type Tests_Lib_State_TokenState_ReportsTheScopesOfALiveTokenOnly_Clock = 
 export type Tests_Lib_State_TokenState_ReportsTheScopesOfALiveTokenOnly_State = State;
 
 export type Tests_Lib_State_TokenState_ReportsTheScopesOfALiveTokenOnly_CreatedToken = Lib_State_Runner_CreateToken_Returns;
-
-/**
- * Tests - Lib - State - First-run Setup - Takes Notification Secrets With A Lost Key.
- *
- * @since 1.0.0
- */
-export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_State = State;
-
-export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_Administrator = Lib_State_Runner_GetAdministrator_Returns;
-
-export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_KeyPath = string;
-
-export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_Chat = Lib_State_Runner_CreateNotificationTarget_Returns;
-
-export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_Phone = Lib_State_Runner_CreateNotificationTarget_Returns;
-
-export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_Stderr = MockInstance<typeof process.stderr.write>;
-
-export type Tests_Lib_State_FirstRunSetup_TakesNotificationSecretsWithALostKeyAndKeepsTheDestination_Reopened = State;
-
-/**
- * Tests - Lib - State - First-run Setup - Takes Registry Passwords With A Lost Key And Keeps The Sign Ins.
- *
- * @since 1.0.0
- */
-export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_State = State;
-
-export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_Administrator = Lib_State_Runner_GetAdministrator_Returns;
-
-export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_KeyPath = string;
-
-export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_Ghcr = Lib_State_Runner_CreateRegistry_Returns;
-
-export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_DockerHub = Lib_State_Runner_CreateRegistry_Returns;
-
-export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_Example = Lib_State_Runner_CreateRegistry_Returns;
-
-export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_Stderr = MockInstance<typeof process.stderr.write>;
-
-export type Tests_Lib_State_FirstRunSetup_TakesRegistryPasswordsWithALostKeyAndKeepsTheSignIns_Reopened = State;
-
-/**
- * Tests - Lib - State - Notification Destinations.
- *
- * @since 1.0.0
- */
-export type Tests_Lib_State_NotificationDestinations_SealsSecretsAndKeepsThemThroughAnEditThatLeavesThemBlank_State = State;
-
-export type Tests_Lib_State_NotificationDestinations_SealsSecretsAndKeepsThemThroughAnEditThatLeavesThemBlank_Created = Lib_State_Runner_CreateNotificationTarget_Returns;
-
-/**
- * Tests - Lib - State - Registry Sign-ins - Keeps Earlier Notices When An Older Database Gains Sign Ins.
- *
- * @since 1.0.0
- */
-export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_State = State;
-
-export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Administrator = Lib_State_Runner_GetAdministrator_Returns;
-
-export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Database = DatabaseSync;
-
-export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Reopened = State;
-
-/**
- * Tests - Lib - State - Registry Sign-ins - Seals Passwords And Finds Every Docker Hub Name.
- *
- * @since 1.0.0
- */
-export type Tests_Lib_State_RegistrySignIns_SealsPasswordsAndFindsEveryDockerHubName_State = State;
-
-export type Tests_Lib_State_RegistrySignIns_SealsPasswordsAndFindsEveryDockerHubName_DockerHub = Lib_State_Runner_CreateRegistry_Returns;
-
-export type Tests_Lib_State_RegistrySignIns_SealsPasswordsAndFindsEveryDockerHubName_Ghcr = Lib_State_Runner_CreateRegistry_Returns;
-
-/**
- * Tests - Lib - State - Rejected Images - Remembers Rolled Back Images.
- *
- * @since 1.0.3
- */
-export type Tests_Lib_State_RejectedImages_RemembersRolledBackImages_State = State;
-
-export type Tests_Lib_State_RejectedImages_RemembersRolledBackImages_Reopened = State;
-
-/**
- * Tests - Lib - State - Runtime Settings - Seeds And Persists Runtime Settings.
- *
- * @since 1.0.0
- */
-export type Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_State = State;
-
-export type Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_Settings = Shared_RuntimeSettings;
-
-export type Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_Reopened = State;
-
-/**
- * Tests - Lib - State - Runtime Settings - Keeps Debug Logging Across Restarts.
- *
- * @since 1.1.0
- */
-export type Tests_Lib_State_RuntimeSettings_KeepsDebugLoggingAcrossRestarts_State = State;
-
-export type Tests_Lib_State_RuntimeSettings_KeepsDebugLoggingAcrossRestarts_Reopened = State;

@@ -1,6 +1,7 @@
 import type {
   Dispatch,
   ReactElement,
+  RefObject,
   SetStateAction,
 } from 'react';
 
@@ -33,9 +34,12 @@ export type Web_RegistriesSection_RegistriesSection_SetRemoveError = Dispatch<Se
 export type Web_RegistriesSection_RegistriesSection_BusyState = [boolean, Dispatch<SetStateAction<boolean>>];
 export type Web_RegistriesSection_RegistriesSection_Busy = boolean;
 export type Web_RegistriesSection_RegistriesSection_SetBusy = Dispatch<SetStateAction<boolean>>;
+export type Web_RegistriesSection_RegistriesSection_Heading = HTMLHeadingElement | null;
+export type Web_RegistriesSection_RegistriesSection_HeadingRef = RefObject<Web_RegistriesSection_RegistriesSection_Heading>;
 export type Web_RegistriesSection_RegistriesSection_Load_Returns = Promise<void>;
 export type Web_RegistriesSection_RegistriesSection_Load = () => Web_RegistriesSection_RegistriesSection_Load_Returns;
 export type Web_RegistriesSection_RegistriesSection_Remove_Registry = Web_Api_Registry;
 export type Web_RegistriesSection_RegistriesSection_Remove_Returns = Promise<void>;
+export type Web_RegistriesSection_RegistriesSection_Remove_Heading = Web_RegistriesSection_RegistriesSection_Heading;
 export type Web_RegistriesSection_RegistriesSection_Remove = (registry: Web_RegistriesSection_RegistriesSection_Remove_Registry) => Web_RegistriesSection_RegistriesSection_Remove_Returns;
 export type Web_RegistriesSection_RegistriesSection_RemovingName = string;

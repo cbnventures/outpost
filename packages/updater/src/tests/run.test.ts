@@ -33,6 +33,8 @@ import type {
   Tests_Run_RunUpdateCycle_ChecksPulledImagesOnTheContainerdImageStore_UntaggedReport,
   Tests_Run_RunUpdateCycle_ChecksWithoutPullingOrRecreating_Dependencies,
   Tests_Run_RunUpdateCycle_ChecksWithoutPullingOrRecreating_Report,
+  Tests_Run_RunUpdateCycle_HandsOutpostNamedLikeABuiltInObjectPropertyToUpdateSelf_Dependencies,
+  Tests_Run_RunUpdateCycle_HandsOutpostNamedLikeABuiltInObjectPropertyToUpdateSelf_Report,
   Tests_Run_RunUpdateCycle_HandsOutpostToUpdateSelfAfterTheOtherContainers_Dependencies,
   Tests_Run_RunUpdateCycle_HandsOutpostToUpdateSelfAfterTheOtherContainers_Report,
   Tests_Run_RunUpdateCycle_HoldsARejectedImageDuringChecks_Dependencies,
@@ -46,6 +48,10 @@ import type {
   Tests_Run_RunUpdateCycle_KeepsCheckingPulledImagesThatTheRegistryTurnsAway_Dependencies,
   Tests_Run_RunUpdateCycle_KeepsCheckingPulledImagesThatTheRegistryTurnsAway_Report,
   Tests_Run_RunUpdateCycle_LooksUpEachRegistrySignInOncePerCycle_Dependencies,
+  Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_Dependencies,
+  Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_OptedInDependencies,
+  Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_OptedInReport,
+  Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_Report,
   Tests_Run_RunUpdateCycle_RefusesDisabledRollbackForOutpost_Dependencies,
   Tests_Run_RunUpdateCycle_RefusesDisabledRollbackForOutpost_Report,
   Tests_Run_RunUpdateCycle_RemembersAnImageThatRollsBack_Dependencies,
@@ -936,6 +942,10 @@ describe('runUpdateCycle', () => {
     const report: Tests_Run_RunUpdateCycle_HandsOutpostToUpdateSelfAfterTheOtherContainers_Report = await runUpdateCycle({
       ...options,
       selfId: 'self-id',
+      backupVolumeSelections: {
+        outpost: ['/extra'],
+        web: ['/data'],
+      },
     }, dependencies);
 
     expect(report['results'].map((result) => [
@@ -962,11 +972,51 @@ describe('runUpdateCycle', () => {
         status: 'up-to-date',
       })],
       startedAt: report['startedAt'],
+      backupVolumes: ['/extra'],
     });
 
     expect(dependencies['engine']['stopContainer']).not.toHaveBeenCalled();
 
     expect(dependencies['engine']['removeImage']).not.toHaveBeenCalled();
+
+    return;
+  });
+
+  it('hands Outpost named like a built-in object property to updateSelf', async () => {
+    const dependencies: Tests_Run_RunUpdateCycle_HandsOutpostNamedLikeABuiltInObjectPropertyToUpdateSelf_Dependencies = createSelfDependencies(true);
+
+    dependencies['engine']['listContainers'].mockResolvedValue([{
+      Id: 'self-id',
+      Names: ['/constructor'],
+      Image: 'cbnventures/outpost:latest',
+      ImageID: 'sha256:outpost-old',
+      Labels: {},
+      State: 'running',
+    }]);
+
+    dependencies['engine']['inspectContainer'].mockImplementation(async (id) => ({
+      Id: id,
+      Name: '/constructor',
+      Image: 'sha256:outpost-old',
+      Config: { Image: 'cbnventures/outpost:latest' },
+      HostConfig: { NetworkMode: 'bridge' },
+      NetworkSettings: { Networks: { bridge: {} } },
+      Mounts: [],
+      State: {
+        Running: true,
+        Status: 'running',
+      },
+    }));
+
+    const report: Tests_Run_RunUpdateCycle_HandsOutpostNamedLikeABuiltInObjectPropertyToUpdateSelf_Report = await runUpdateCycle({
+      ...options,
+      selfId: 'self-id',
+      backupVolumeSelections: { web: ['/data'] },
+    }, dependencies);
+
+    expect(report['results'].map((result) => result['status'])).toStrictEqual(['updated']);
+
+    expect(dependencies['updateSelf']).toHaveBeenCalledWith(expect.objectContaining({ backupVolumes: [] }));
 
     return;
   });
@@ -1009,6 +1059,38 @@ describe('runUpdateCycle', () => {
     expect(dependencies['findCredentials']).toHaveBeenCalledWith('registry-1.docker.io');
 
     expect(dependencies['engine']['pullImage']).toHaveBeenCalledWith('cbnventures/outpost:latest', expect.any(String));
+
+    return;
+  });
+
+  it('protects known database images in opt-out mode until opted in', async () => {
+    const dependencies: Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_Dependencies = createDependencies({
+      localDigest: 'sha256:local',
+      currentContainerConfig: { Image: 'postgres:17' },
+    }, true);
+    const report: Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_Report = await runUpdateCycle(options, dependencies);
+
+    expect(report['results']).toMatchObject([{
+      status: 'available',
+      detail: expect.stringContaining('database image kept in monitor-only mode'),
+    }]);
+
+    expect(dependencies['engine']['pullImage']).not.toHaveBeenCalled();
+
+    expect(dependencies['engine']['stopContainer']).not.toHaveBeenCalled();
+
+    const optedInDependencies: Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_OptedInDependencies = createDependencies({
+      localDigest: 'sha256:local',
+      currentContainerConfig: {
+        Image: 'postgres:17',
+        Labels: { 'io.cbnventures.outpost.monitor-only': 'false' },
+      },
+    }, true);
+    const optedInReport: Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_OptedInReport = await runUpdateCycle(options, optedInDependencies);
+
+    expect(optedInReport['results']).toMatchObject([{ status: 'updated' }]);
+
+    expect(optedInDependencies['engine']['stopContainer']).toHaveBeenCalled();
 
     return;
   });

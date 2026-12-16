@@ -1,8 +1,8 @@
 import type { ZodType } from 'zod';
 
 import type {
+  Shared_ExportedSettings,
   Shared_PersonalAccessTokenScope,
-  Shared_RuntimeSettings,
 } from '../shared.d.ts';
 import type {
   Lib_Notifications_Field,
@@ -53,7 +53,7 @@ export type Lib_Backup_Document = {
   format: 'outpost-export';
   notifications?: Lib_Backup_Notification[] | undefined;
   registries?: Lib_Backup_Registry[] | undefined;
-  settings?: Shared_RuntimeSettings | undefined;
+  settings?: Shared_ExportedSettings | undefined;
   version: 1;
 };
 
@@ -88,6 +88,7 @@ export type Lib_Backup_ImportSummary = {
 
 export type Lib_Backup_ImportPreview = {
   appVersion: string;
+  backupVolumes: Record<string, string[]>;
   exportedAt: string;
   sections: Lib_Backup_ImportSectionPreview[];
   summary: Lib_Backup_ImportSummary;

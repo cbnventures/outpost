@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import { Cron } from 'croner';
 import {
+  removeOrphanedVolumeBackups,
   runUpdateCycle,
   selectContainers,
 } from 'outpost-package-updater';
@@ -88,6 +89,23 @@ export async function startServer(config: Startup_StartServer_Config, engine: St
 
   applyRuntimeSettings(config, state.getRuntimeSettings(defaultRuntimeSettings));
 
+  Reflect.set(config['updater'], 'backupVolumeSelections', state.getBackupVolumeSelections());
+
+  // Staging folders from an update that was killed midway are never restored, so they only take up space.
+  removeOrphanedVolumeBackups(config['updater'], {
+    now: () => new Date(),
+    logInfo: (message) => {
+      logInfo('updater', message);
+
+      return;
+    },
+    logWarn: (message) => {
+      logWarn('updater', message);
+
+      return;
+    },
+  });
+
   setDebugLogging(state.getDebugLogging());
 
   const notifier: Startup_StartServer_Notifier = new Notifier(state);
@@ -110,6 +128,7 @@ export async function startServer(config: Startup_StartServer_Config, engine: St
         uid: (process.getuid !== undefined) ? process.getuid() : undefined,
       },
       stopTimeoutSeconds: config['updater']['stopTimeoutSeconds'],
+      volumeBackupMaxMib: config['updater']['volumeBackupMaxMib'] ?? defaultRuntimeSettings['volumeBackupMaxMib'],
     },
     sleep: async (milliseconds) => {
       await new Promise((resolve) => {
@@ -176,12 +195,13 @@ export async function startServer(config: Startup_StartServer_Config, engine: St
     config,
     history,
     inspectContainer: async (id) => engine.inspectContainer(id),
-    listContainers: async () => engine.listContainers(),
+    listContainers: async (all) => engine.listContainers(all === true),
     notifier,
     onRuntimeSettingsChanged: () => {
       Reflect.set(selfUpdateContext['settings'], 'cleanup', config['updater']['cleanup']);
       Reflect.set(selfUpdateContext['settings'], 'healthTimeoutSeconds', config['updater']['healthTimeoutSeconds']);
       Reflect.set(selfUpdateContext['settings'], 'stopTimeoutSeconds', config['updater']['stopTimeoutSeconds']);
+      Reflect.set(selfUpdateContext['settings'], 'volumeBackupMaxMib', config['updater']['volumeBackupMaxMib'] ?? defaultRuntimeSettings['volumeBackupMaxMib']);
 
       job.stop();
 

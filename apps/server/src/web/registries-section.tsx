@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -24,6 +25,8 @@ import type {
   Web_RegistriesSection_RegistriesSection_DialogOpenState,
   Web_RegistriesSection_RegistriesSection_Editing,
   Web_RegistriesSection_RegistriesSection_EditingState,
+  Web_RegistriesSection_RegistriesSection_Heading,
+  Web_RegistriesSection_RegistriesSection_HeadingRef,
   Web_RegistriesSection_RegistriesSection_Load,
   Web_RegistriesSection_RegistriesSection_Load_Returns,
   Web_RegistriesSection_RegistriesSection_LoadError,
@@ -31,6 +34,7 @@ import type {
   Web_RegistriesSection_RegistriesSection_Registries,
   Web_RegistriesSection_RegistriesSection_RegistriesState,
   Web_RegistriesSection_RegistriesSection_Remove,
+  Web_RegistriesSection_RegistriesSection_Remove_Heading,
   Web_RegistriesSection_RegistriesSection_Remove_Registry,
   Web_RegistriesSection_RegistriesSection_Remove_Returns,
   Web_RegistriesSection_RegistriesSection_RemoveError,
@@ -80,6 +84,7 @@ export const RegistriesSection = (): Web_RegistriesSection_RegistriesSection_Ret
   const busyState: Web_RegistriesSection_RegistriesSection_BusyState = useState<Web_RegistriesSection_RegistriesSection_Busy>(false);
   const busy: Web_RegistriesSection_RegistriesSection_Busy = busyState[0];
   const setBusy: Web_RegistriesSection_RegistriesSection_SetBusy = busyState[1];
+  const headingRef: Web_RegistriesSection_RegistriesSection_HeadingRef = useRef<Web_RegistriesSection_RegistriesSection_Heading>(null);
 
   /**
    * Registries Section - Load.
@@ -129,6 +134,13 @@ export const RegistriesSection = (): Web_RegistriesSection_RegistriesSection_Ret
       setRemoving(null);
       showToast(`${registry['registry']} removed.`, true);
       await load();
+
+      // The Remove button that opened the dialog went with its row, so focus moves to the section heading.
+      const heading: Web_RegistriesSection_RegistriesSection_Remove_Heading = headingRef.current;
+
+      if (heading !== null) {
+        heading.focus();
+      }
     } catch (caughtError) {
       setRemoveError(summaryFor(caughtError, [], 'The registry could not be removed.'));
     } finally {
@@ -145,7 +157,7 @@ export const RegistriesSection = (): Web_RegistriesSection_RegistriesSection_Ret
       <section className="form-section">
         <div className="form-section-head">
           <div>
-            <h2>Private registries</h2>
+            <h2 ref={headingRef} tabIndex={-1}>Private registries</h2>
             <p>Sign-ins Outpost uses to pull private images.</p>
           </div>
           <Button

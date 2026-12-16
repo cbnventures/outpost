@@ -4,7 +4,12 @@ import {
   it,
 } from 'vitest';
 
-import { selectContainers, sortByDependencies } from '../select.js';
+import {
+  isDatabaseImage,
+  resolveMonitorOnly,
+  selectContainers,
+  sortByDependencies,
+} from '../select.js';
 
 import type {
   Tests_Select_Containers,
@@ -200,6 +205,170 @@ describe('sortByDependencies', () => {
       '/db',
       '/app',
     ]);
+
+    return;
+  });
+
+  return;
+});
+
+/**
+ * Select - Is Database Image.
+ *
+ * Checks that known database and stateful images are detected across
+ * registries, organizations, tags, and digests, while ordinary app images
+ * and raw image IDs are not.
+ *
+ * @since 1.3.0
+ */
+describe('isDatabaseImage', () => {
+  it('detects known database and stateful images across registries and orgs', () => {
+    expect(isDatabaseImage('postgres:17')).toBe(true);
+
+    expect(isDatabaseImage('library/postgres:16')).toBe(true);
+
+    expect(isDatabaseImage('docker.io/library/postgres:16-alpine')).toBe(true);
+
+    expect(isDatabaseImage('docker.io/mongo:7')).toBe(true);
+
+    expect(isDatabaseImage('bitnami/postgresql:16')).toBe(true);
+
+    expect(isDatabaseImage('timescale/timescaledb:latest-pg16')).toBe(true);
+
+    expect(isDatabaseImage('timescale/timescaledb-ha:pg16')).toBe(true);
+
+    expect(isDatabaseImage('pgvector/pgvector:pg16')).toBe(true);
+
+    expect(isDatabaseImage('postgis/postgis:16-3.4')).toBe(true);
+
+    expect(isDatabaseImage('redis@sha256:abc123')).toBe(true);
+
+    expect(isDatabaseImage('valkey/valkey:8')).toBe(true);
+
+    expect(isDatabaseImage('clickhouse/clickhouse-server:24')).toBe(true);
+
+    expect(isDatabaseImage('victoriametrics/victoria-metrics:v1')).toBe(true);
+
+    expect(isDatabaseImage('prom/prometheus:latest')).toBe(true);
+
+    expect(isDatabaseImage('qdrant/qdrant:latest')).toBe(true);
+
+    expect(isDatabaseImage('minio/minio:latest')).toBe(true);
+
+    expect(isDatabaseImage('POSTGRES:16')).toBe(true);
+
+    return;
+  });
+
+  it('ignores non-database images and raw image IDs', () => {
+    expect(isDatabaseImage('nginx:1')).toBe(false);
+
+    expect(isDatabaseImage('ghcr.io/cbnventures/outpost:latest')).toBe(false);
+
+    expect(isDatabaseImage('node:24-slim')).toBe(false);
+
+    expect(isDatabaseImage('mongo-express:latest')).toBe(false);
+
+    expect(isDatabaseImage('adminer:latest')).toBe(false);
+
+    expect(isDatabaseImage('sha256:abcdef123456')).toBe(false);
+
+    return;
+  });
+
+  return;
+});
+
+/**
+ * Select - Resolve Monitor Only.
+ *
+ * Checks monitor-only precedence across global mode, container labels,
+ * and automatic database protection in opt-out mode.
+ *
+ * @since 1.3.0
+ */
+describe('resolveMonitorOnly', () => {
+  it('defaults known database images to monitor-only in opt-out mode', () => {
+    expect(resolveMonitorOnly('postgres:17', {}, {
+      labelMode: 'opt-out',
+      monitorOnly: false,
+    })).toStrictEqual({
+      monitorOnly: true,
+      reason: 'database-default',
+    });
+
+    expect(resolveMonitorOnly('nginx:1', {}, {
+      labelMode: 'opt-out',
+      monitorOnly: false,
+    })).toStrictEqual({
+      monitorOnly: false,
+      reason: undefined,
+    });
+
+    return;
+  });
+
+  it('lets explicit enable or monitor-only labels override database protection', () => {
+    expect(resolveMonitorOnly('postgres:17', {
+      'io.cbnventures.outpost.enable': 'false',
+    }, {
+      labelMode: 'opt-out',
+      monitorOnly: false,
+    })).toStrictEqual({
+      monitorOnly: false,
+      reason: undefined,
+    });
+
+    expect(resolveMonitorOnly('postgres:17', {
+      'io.cbnventures.outpost.enable': 'true',
+    }, {
+      labelMode: 'opt-out',
+      monitorOnly: false,
+    })).toStrictEqual({
+      monitorOnly: false,
+      reason: undefined,
+    });
+
+    expect(resolveMonitorOnly('postgres:17', {
+      'io.cbnventures.outpost.monitor-only': 'false',
+    }, {
+      labelMode: 'opt-out',
+      monitorOnly: false,
+    })).toStrictEqual({
+      monitorOnly: false,
+      reason: undefined,
+    });
+
+    expect(resolveMonitorOnly('postgres:17', {
+      'io.cbnventures.outpost.enable': 'true',
+      'io.cbnventures.outpost.monitor-only': 'true',
+    }, {
+      labelMode: 'opt-out',
+      monitorOnly: false,
+    })).toStrictEqual({
+      monitorOnly: true,
+      reason: 'label',
+    });
+
+    expect(resolveMonitorOnly('postgres:17', {
+      'io.cbnventures.outpost.enable': 'true',
+    }, {
+      labelMode: 'opt-in',
+      monitorOnly: false,
+    })).toStrictEqual({
+      monitorOnly: false,
+      reason: undefined,
+    });
+
+    expect(resolveMonitorOnly('postgres:17', {
+      'io.cbnventures.outpost.monitor-only': 'false',
+    }, {
+      labelMode: 'opt-out',
+      monitorOnly: true,
+    })).toStrictEqual({
+      monitorOnly: true,
+      reason: 'global',
+    });
 
     return;
   });

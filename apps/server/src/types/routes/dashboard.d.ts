@@ -4,12 +4,20 @@ import type {
   Response,
 } from 'express';
 import type { DockerContainerInspect, DockerContainerSummary } from 'outpost-package-docker-engine';
-import type { UpdateResult, UpdaterOptions } from 'outpost-package-updater';
+import type {
+  BackupVolumeMount,
+  MonitorOnlyReason,
+  MonitorOnlyState,
+  UpdateResult,
+  UpdaterOptions,
+} from 'outpost-package-updater';
 import type { z } from 'zod';
 
 import type { Runner as History } from '../../history.js';
 import type { Runner as Access } from '../../lib/access.js';
 import type {
+  backupVolumeSelections,
+  backupVolumesUpdate,
   checkStart,
   diagnosticsUpdate,
   runtimeSettings,
@@ -20,6 +28,7 @@ import type { Runner as Scheduler } from '../../scheduler.js';
 import type { Config_LoadConfig_Settings } from '../config.d.ts';
 import type { Scheduler_Runner_GetState_Returns } from '../scheduler.d.ts';
 import type {
+  Shared_BackupVolumeSelections,
   Shared_CheckReport,
   Shared_CheckReports,
   Shared_CheckTrigger,
@@ -56,6 +65,14 @@ export type Routes_Dashboard_BuildContainerRows_Row_Note = string;
 
 export type Routes_Dashboard_BuildContainerRows_Row_MonitorOnly = boolean;
 
+export type Routes_Dashboard_BuildContainerRows_Row_MonitorOnlyReason = MonitorOnlyReason | undefined;
+
+export type Routes_Dashboard_BuildContainerRows_Row_DatabaseImage = boolean;
+
+export type Routes_Dashboard_BuildContainerRows_Row_BackupVolume = string;
+
+export type Routes_Dashboard_BuildContainerRows_Row_BackupVolumes = Routes_Dashboard_BuildContainerRows_Row_BackupVolume[];
+
 export type Routes_Dashboard_BuildContainerRows_Row_Self = boolean;
 
 export type Routes_Dashboard_BuildContainerRows_Row_LastAction = Shared_CycleAction | undefined;
@@ -78,6 +95,10 @@ export type Routes_Dashboard_BuildContainerRows_Row = {
   note: Routes_Dashboard_BuildContainerRows_Row_Note;
   self: Routes_Dashboard_BuildContainerRows_Row_Self;
   monitorOnly: Routes_Dashboard_BuildContainerRows_Row_MonitorOnly;
+  monitorOnlyReason: Routes_Dashboard_BuildContainerRows_Row_MonitorOnlyReason;
+  databaseImage: Routes_Dashboard_BuildContainerRows_Row_DatabaseImage;
+  backupVolumes: Routes_Dashboard_BuildContainerRows_Row_BackupVolumes;
+  backupVolumeMounts: Routes_Dashboard_BuildContainerRows_Row_BackupVolumeMounts;
   lastAction: Routes_Dashboard_BuildContainerRows_Row_LastAction;
   lastStatus: Routes_Dashboard_BuildContainerRows_Row_LastStatus;
   lastDetail: Routes_Dashboard_BuildContainerRows_Row_LastDetail;
@@ -117,6 +138,14 @@ export type Routes_Dashboard_BuildContainerRows_AutoRemove = boolean;
 export type Routes_Dashboard_BuildContainerRows_InspectedConfiguredImage = string | undefined;
 
 export type Routes_Dashboard_BuildContainerRows_ConfiguredImage = string;
+
+export type Routes_Dashboard_BuildContainerRows_MonitorOnlyState = MonitorOnlyState;
+
+export type Routes_Dashboard_BuildContainerRows_DatabaseImage = boolean;
+
+export type Routes_Dashboard_BuildContainerRows_BackupVolume = string;
+
+export type Routes_Dashboard_BuildContainerRows_BackupVolumes = Routes_Dashboard_BuildContainerRows_BackupVolume[];
 
 export type Routes_Dashboard_BuildContainerRows_Pinned = boolean;
 
@@ -196,13 +225,13 @@ export type Routes_Dashboard_Runner_Constructor_Dependencies_History = Pick<Hist
 
 export type Routes_Dashboard_Runner_Constructor_Dependencies_InspectContainer = (id: string) => Promise<DockerContainerInspect>;
 
-export type Routes_Dashboard_Runner_Constructor_Dependencies_ListContainers = () => Promise<DockerContainerSummary[]>;
+export type Routes_Dashboard_Runner_Constructor_Dependencies_ListContainers = (all?: boolean) => Promise<DockerContainerSummary[]>;
 
 export type Routes_Dashboard_Runner_Constructor_Dependencies_OnRuntimeSettingsChanged = Routes_Dashboard_Runner_OnRuntimeSettingsChanged;
 
 export type Routes_Dashboard_Runner_Constructor_Dependencies_Scheduler = Pick<Scheduler, 'getState' | 'subscribe' | 'trigger'>;
 
-export type Routes_Dashboard_Runner_Constructor_Dependencies_State = Pick<State, 'getDebugLogging' | 'setDebugLogging' | 'setRuntimeSettings'>;
+export type Routes_Dashboard_Runner_Constructor_Dependencies_State = Pick<State, 'getBackupVolumeSelections' | 'getDebugLogging' | 'setBackupVolumeSelections' | 'setDebugLogging' | 'setRuntimeSettings'>;
 
 export type Routes_Dashboard_Runner_Constructor_Dependencies = {
   access: Routes_Dashboard_Runner_Constructor_Dependencies_Access;
@@ -262,14 +291,14 @@ export type Routes_Dashboard_Runner_InspectContainer = (id: string) => Promise<D
  *
  * @since 1.0.0
  */
-export type Routes_Dashboard_Runner_ListContainers = () => Promise<DockerContainerSummary[]>;
+export type Routes_Dashboard_Runner_ListContainers = (all?: boolean) => Promise<DockerContainerSummary[]>;
 
 /**
  * Routes - Dashboard - Runner - State.
  *
  * @since 1.0.0
  */
-export type Routes_Dashboard_Runner_State = Pick<State, 'getDebugLogging' | 'setDebugLogging' | 'setRuntimeSettings'>;
+export type Routes_Dashboard_Runner_State = Pick<State, 'getBackupVolumeSelections' | 'getDebugLogging' | 'setBackupVolumeSelections' | 'setDebugLogging' | 'setRuntimeSettings'>;
 
 /**
  * Routes - Dashboard - Runner - Register.
@@ -460,3 +489,112 @@ export type Routes_Dashboard_Runner_WriteEvent_Returns = void;
 export type Routes_Dashboard_Runner_WriteEvent_Line = string;
 
 export type Routes_Dashboard_Runner_WriteEvent_Lines = Routes_Dashboard_Runner_WriteEvent_Line[];
+
+/**
+ * Routes - Dashboard - Backup Volumes.
+ *
+ * @since 1.3.0
+ */
+export type Routes_Dashboard_BuildContainerRows_Row_BackupVolumeMounts = BackupVolumeMount[];
+
+export type Routes_Dashboard_BuildContainerRows_BackupVolumeMounts = BackupVolumeMount[];
+
+export type Routes_Dashboard_BuildContainerRows_SettingPaths = string[];
+
+export type Routes_Dashboard_BuildContainerRows_OutpostDataVolumes = string[];
+
+export type Routes_Dashboard_BuildContainerRows_BackupContext_AllContainers = DockerContainerSummary[];
+
+export type Routes_Dashboard_BuildContainerRows_BackupContext_DataDirectory = string;
+
+export type Routes_Dashboard_BuildContainerRows_BackupContext_Selections = Record<string, string[]>;
+
+export type Routes_Dashboard_BuildContainerRows_BackupContext = {
+  allContainers: Routes_Dashboard_BuildContainerRows_BackupContext_AllContainers;
+  dataDirectory: Routes_Dashboard_BuildContainerRows_BackupContext_DataDirectory;
+  selections: Routes_Dashboard_BuildContainerRows_BackupContext_Selections;
+};
+
+export type Routes_Dashboard_FindOutpostDataVolumes_Self = DockerContainerInspect | undefined;
+
+export type Routes_Dashboard_FindOutpostDataVolumes_DataDirectory = string;
+
+export type Routes_Dashboard_FindOutpostDataVolumes_Returns = string[];
+
+export type Routes_Dashboard_FindOutpostDataVolumes_HoldingMount = NonNullable<DockerContainerInspect['Mounts']>[number] | undefined;
+
+export type Routes_Dashboard_FindOutpostDataVolumes_Destination = string;
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_Name = string;
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_ListedContainers = DockerContainerSummary[] | undefined;
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_Result_Container = string;
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_Result_Mounts = BackupVolumeMount[];
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_Result_Paths = string[];
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_Result = {
+  container: Routes_Dashboard_Runner_DescribeBackupVolumes_Result_Container;
+  mounts: Routes_Dashboard_Runner_DescribeBackupVolumes_Result_Mounts;
+  paths: Routes_Dashboard_Runner_DescribeBackupVolumes_Result_Paths;
+};
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_Returns = Promise<Routes_Dashboard_Runner_DescribeBackupVolumes_Result | undefined>;
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_AllContainers = DockerContainerSummary[];
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_Container = DockerContainerSummary | undefined;
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_Inspected = DockerContainerInspect;
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_SelfId = string | undefined;
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_Self = DockerContainerInspect | undefined;
+
+export type Routes_Dashboard_Runner_DescribeBackupVolumes_Paths = string[];
+
+export type Routes_Dashboard_Runner_RouteBackupVolumes_Request = Request;
+
+export type Routes_Dashboard_Runner_RouteBackupVolumes_Response = Response;
+
+export type Routes_Dashboard_Runner_RouteBackupVolumes_Returns = Promise<void>;
+
+export type Routes_Dashboard_Runner_RouteBackupVolumes_Name = string;
+
+export type Routes_Dashboard_Runner_RouteBackupVolumes_Described = Routes_Dashboard_Runner_DescribeBackupVolumes_Result | undefined;
+
+export type Routes_Dashboard_Runner_RouteBackupVolumes_ErrorMessage = string;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Request = Request;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Response = Response;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Returns = Promise<void>;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Name = string;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_RequestBody = z.ZodSafeParseResult<z.infer<typeof backupVolumesUpdate>>;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Described = Routes_Dashboard_Runner_DescribeBackupVolumes_Result | undefined;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_SavedPaths = string[];
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_SavedList = string;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Path = string;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Mount = BackupVolumeMount | undefined;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Refusal = string | undefined;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_ErrorMessage = string;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_AllContainers = DockerContainerSummary[];
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Selections = Shared_BackupVolumeSelections;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_CheckedSelections = z.ZodSafeParseResult<z.infer<typeof backupVolumeSelections>>;
+
+export type Routes_Dashboard_Runner_RouteUpdateBackupVolumes_LimitMessage = string;

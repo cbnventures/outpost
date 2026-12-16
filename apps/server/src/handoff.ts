@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 
+import { VOLUME_BACKUP_MAX_MIB_CEILING } from 'outpost-package-updater';
 import { z } from 'zod';
 
 import type {
@@ -79,6 +80,8 @@ const handoffSchema = z.object({
       'schedule',
       'startup',
     ]),
+    volumeBackupMaxMib: z.number().int().positive().max(VOLUME_BACKUP_MAX_MIB_CEILING).optional(),
+    backupVolumes: z.array(z.string().startsWith('/').max(4096)).max(64).optional(),
   }).optional(),
 });
 

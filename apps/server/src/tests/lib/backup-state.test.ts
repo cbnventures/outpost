@@ -14,6 +14,7 @@ import {
   it,
 } from 'vitest';
 
+import { parseBackupDocument } from '../../lib/backup.js';
 import { Runner as State } from '../../lib/state.js';
 import { sha256HashPattern } from '../../regex.js';
 
@@ -46,6 +47,7 @@ const currentSettings: Tests_Lib_BackupStateTest_Settings = {
   schedule: '0 0 4 * * *',
   settleSeconds: 10,
   stopTimeoutSeconds: 30,
+  volumeBackupMaxMib: 512,
 };
 
 /**
@@ -114,7 +116,10 @@ describe('backup state', () => {
     }, '1.0.4-test', currentSettings);
     const serialized: Tests_Lib_BackupStateTest_Serialized = JSON.stringify(document);
 
-    expect(document['settings']).toEqual(currentSettings);
+    expect(document['settings']).toEqual({
+      ...currentSettings,
+      backupVolumes: {},
+    });
 
     expect(document['registries']).toEqual([expect.objectContaining({
       password: 'registry secret',
@@ -280,6 +285,78 @@ describe('backup state', () => {
     expect(exported['accessTokens']).toHaveLength(2);
 
     expect(state.getRuntimeSettings(currentSettings)).toEqual(nextSettings);
+
+    state.close();
+
+    return;
+  });
+
+  it('exports, previews, and imports the backup volumes chosen on the Containers page', () => {
+    directory = mkdtempSync(join(tmpdir(), 'outpost-backup-volumes-'));
+    const state: Tests_Lib_BackupStateTest_State = new State(directory);
+
+    state.setRuntimeSettings(currentSettings);
+
+    state.setBackupVolumeSelections({ web: ['/config'] });
+
+    const exported: Tests_Lib_BackupStateTest_Document = state.createBackupDocument({
+      accessTokens: false,
+      notifications: false,
+      registries: false,
+      settings: true,
+    }, '1.0.4-test', currentSettings);
+
+    expect(exported['settings']).toEqual({
+      ...currentSettings,
+      backupVolumes: { web: ['/config'] },
+    });
+
+    const document: Tests_Lib_BackupStateTest_Document = {
+      appVersion: '1.0.4-test',
+      exportedAt: '2026-11-09T12:00:00.000Z',
+      format: 'outpost-export',
+      settings: {
+        ...currentSettings,
+        backupVolumes: {
+          db: ['/var/lib/postgresql/data'],
+          web: [
+            '/config',
+            '/data',
+          ],
+        },
+      },
+      version: 1,
+    };
+
+    expect(state.previewBackupImport(document, currentSettings)['summary']['settings']['changed']).toBe(1);
+
+    expect(state.previewBackupImport(document, currentSettings)['backupVolumes']).toStrictEqual({ web: ['/config'] });
+
+    state.applyBackupImport(document, currentSettings);
+
+    expect(state.getBackupVolumeSelections()).toStrictEqual({
+      db: ['/var/lib/postgresql/data'],
+      web: [
+        '/config',
+        '/data',
+      ],
+    });
+
+    // An export from a release without the setting leaves the current choices alone.
+    state.applyBackupImport({
+      ...document,
+      settings: currentSettings,
+    }, currentSettings);
+
+    expect(state.getBackupVolumeSelections()['db']).toStrictEqual(['/var/lib/postgresql/data']);
+
+    expect(() => parseBackupDocument({
+      ...document,
+      settings: {
+        ...currentSettings,
+        backupVolumes: { web: ['relative/path'] },
+      },
+    })).toThrow();
 
     state.close();
 

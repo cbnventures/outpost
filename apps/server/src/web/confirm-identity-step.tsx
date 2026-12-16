@@ -1,4 +1,9 @@
-import { useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 
 import { FieldLabel } from '@/web/field-label.tsx';
 import {
@@ -18,6 +23,7 @@ import type {
   Web_ConfirmIdentityStep_ConfirmIdentityStep_ConfirmWithPasskey_Returns,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_Description,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_Error,
+  Web_ConfirmIdentityStep_ConfirmIdentityStep_ErrorId,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_ErrorState,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_Finish,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_Finish_Grant,
@@ -28,12 +34,17 @@ import type {
   Web_ConfirmIdentityStep_ConfirmIdentityStep_OnPasskey,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_PasskeyAvailable,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_Password,
+  Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordField,
+  Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordInvalid,
+  Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordInvalidState,
+  Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordRef,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordState,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_Returns,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_SetBusy,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_SetCode,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_SetError,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_SetPassword,
+  Web_ConfirmIdentityStep_ConfirmIdentityStep_SetPasswordInvalid,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_Submit,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_Submit_Event,
   Web_ConfirmIdentityStep_ConfirmIdentityStep_Submit_Returns,
@@ -71,6 +82,33 @@ export const ConfirmIdentityStep = (props: Web_BackupComponents_ConfirmIdentityS
   const errorState: Web_ConfirmIdentityStep_ConfirmIdentityStep_ErrorState = useState<Web_ConfirmIdentityStep_ConfirmIdentityStep_Error>('');
   const error: Web_ConfirmIdentityStep_ConfirmIdentityStep_Error = errorState[0];
   const setError: Web_ConfirmIdentityStep_ConfirmIdentityStep_SetError = errorState[1];
+  const passwordInvalidState: Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordInvalidState = useState<Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordInvalid>(false);
+  const passwordInvalid: Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordInvalid = passwordInvalidState[0];
+  const setPasswordInvalid: Web_ConfirmIdentityStep_ConfirmIdentityStep_SetPasswordInvalid = passwordInvalidState[1];
+  const errorId: Web_ConfirmIdentityStep_ConfirmIdentityStep_ErrorId = useId();
+  const passwordRef: Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordRef = useRef<Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordField>(null);
+
+  // A refused password or passkey leaves the Password field focused with its text selected, ready to retype.
+  useEffect(() => {
+    const passwordField: Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordField = passwordRef.current;
+
+    if (
+      error === ''
+      || busy === true
+      || passwordField === null
+    ) {
+      return;
+    }
+
+    passwordField.focus();
+
+    passwordField.select();
+
+    return;
+  }, [
+    busy,
+    error,
+  ]);
 
   /**
    * Confirm Identity Step - Finish.
@@ -106,10 +144,12 @@ export const ConfirmIdentityStep = (props: Web_BackupComponents_ConfirmIdentityS
 
     setBusy(true);
     setError('');
+    setPasswordInvalid(false);
 
     try {
       await finish(await onConfirm(password, code));
     } catch (caughtError) {
+      setPasswordInvalid(true);
       setError((caughtError instanceof Error) ? caughtError.message : 'Your identity could not be confirmed.');
     } finally {
       setBusy(false);
@@ -129,11 +169,16 @@ export const ConfirmIdentityStep = (props: Web_BackupComponents_ConfirmIdentityS
   const confirmWithPasskey: Web_ConfirmIdentityStep_ConfirmIdentityStep_ConfirmWithPasskey = async (): Web_ConfirmIdentityStep_ConfirmIdentityStep_ConfirmWithPasskey_Returns => {
     setBusy(true);
     setError('');
+    setPasswordInvalid(false);
 
     try {
       await finish(await onPasskey());
     } catch (caughtError) {
-      setError((caughtError instanceof Error) ? caughtError.message : 'The passkey could not be used.');
+      if (caughtError instanceof Error && caughtError.name === 'NotAllowedError') {
+        setError('The passkey wasn\'t used. Try again or enter your password.');
+      } else {
+        setError((caughtError instanceof Error) ? caughtError.message : 'The passkey could not be used.');
+      }
     } finally {
       setBusy(false);
     }
@@ -149,14 +194,17 @@ export const ConfirmIdentityStep = (props: Web_BackupComponents_ConfirmIdentityS
     }}
     >
       <p className="dialog-message">{description}</p>
-      {(error === '') ? null : <div className="form-error" role="alert">{error}</div>}
+      {(error === '') ? null : <div className="form-error" id={errorId} role="alert">{error}</div>}
       <FieldLabel>
         <span>Password</span>
         <input
+          aria-describedby={(error === '') ? undefined : errorId}
+          aria-invalid={passwordInvalid}
           autoComplete="current-password"
           data-dialog-initial-focus
           disabled={busy}
           onChange={(event) => setPassword(event.target.value)}
+          ref={passwordRef}
           required
           type="password"
           value={password}

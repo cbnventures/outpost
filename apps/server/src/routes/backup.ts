@@ -742,6 +742,8 @@ export class Runner {
     if (requestBody.data['document']['settings'] !== undefined) {
       applyRuntimeSettings(this.#config, requestBody.data['document']['settings']);
 
+      Reflect.set(this.#config['updater'], 'backupVolumeSelections', this.#state.getBackupVolumeSelections());
+
       if (this.#onRuntimeSettingsChanged !== undefined) {
         this.#onRuntimeSettingsChanged(requestBody.data['document']['settings']);
       }

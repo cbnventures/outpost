@@ -20,6 +20,10 @@ import type {
   Web_BackupComponents_WizardStep,
 } from '@/types/web/backup-components.d.ts';
 import type {
+  Web_BackupWizardSteps_ImportWizardChrome_Returns,
+  Web_BackupWizardSteps_ImportWizardPosition_Returns,
+} from '@/types/web/backup-wizard-steps.d.ts';
+import type {
   Web_Backup_Document,
   Web_Backup_ImportPreview,
   Web_Backup_ImportSectionPreview,
@@ -73,10 +77,15 @@ export type Web_BackupView_BackupView_RunningImport = Web_BackupComponents_Runni
 export type Web_BackupView_BackupView_Title = string;
 export type Web_BackupView_BackupView_Detail = string;
 export type Web_BackupView_BackupView_PasskeyAvailable = boolean;
+export type Web_BackupView_BackupView_WizardPosition = Web_BackupWizardSteps_ImportWizardPosition_Returns;
+export type Web_BackupView_BackupView_WizardChrome = Web_BackupWizardSteps_ImportWizardChrome_Returns;
 export type Web_BackupView_BackupView_WizardSteps = Web_BackupComponents_WizardStep[];
 export type Web_BackupView_BackupView_Steps = Web_BackupComponents_WizardStep[];
 export type Web_BackupView_BackupView_SettingRows = Web_BackupComponents_SettingsCompareRow[];
-export type Web_BackupView_BackupView_DocumentSettings = Web_Api_RuntimeSettings | undefined;
+export type Web_BackupView_BackupView_DocumentSettings = (Web_Api_RuntimeSettings & {
+  backupVolumes?: Record<string, string[]> | undefined;
+}) | undefined;
+export type Web_BackupView_BackupView_BackupVolumesText = string;
 export type Web_BackupView_BackupView_PreviewSections = Web_Backup_ImportSectionPreview[];
 export type Web_BackupView_BackupView_ExcludedItems = Web_BackupComponents_SettingsCompareExcludedItem[];
 export type Web_BackupView_BackupView_ReviewItems = Web_BackupComponents_ReviewItem[];
@@ -100,7 +109,6 @@ export type Web_BackupView_BackupView_ChooseFile_Input = HTMLInputElement;
 export type Web_BackupView_BackupView_ChooseFile_InputFiles = FileList | null;
 export type Web_BackupView_BackupView_ChooseFile_File = File | undefined;
 export type Web_BackupView_BackupView_ChooseFile_Value = unknown;
-export type Web_BackupView_BackupView_ChooseFile_Message = string;
 export type Web_BackupView_BackupView_ApplyImport_Grant = string;
 export type Web_BackupView_BackupView_ApplyImport_Returns = Promise<void>;
 export type Web_BackupView_BackupView_ApplyImport = (grant: Web_BackupView_BackupView_ApplyImport_Grant) => Web_BackupView_BackupView_ApplyImport_Returns;

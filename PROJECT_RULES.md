@@ -81,6 +81,7 @@ Every TypeScript workspace uses the same layout:
 | `packages/updater/src/run.ts`          | Update cycle and per-container decision                 | Changing how updates are detected or applied                |
 | `packages/updater/src/plan.ts`         | Container recreation body                               | Changing what is carried over to the new container          |
 | `packages/updater/src/recreate.ts`     | Swap and rollback                                       | Changing the recreate or health-wait sequence               |
+| `packages/updater/src/backup.ts`       | Volume backup rules, sweep, and failed-update pruning   | Changing volume backup rules or copy retention              |
 | `packages/updater/src/select.ts`       | Label rules and dependency order                        | Changing which containers are considered                    |
 | `packages/registry/src/digest.ts`      | Registry digest lookup and auth                         | Supporting new registry auth flows                          |
 | `packages/docker-engine/src/engine.ts` | Docker Engine API calls                                 | Adding Engine endpoints                                     |
@@ -203,9 +204,11 @@ Dashboard check/update ─┴─> Scheduler (one cycle at a time)
           -> image rolled back before?           -> held
           -> check cycle, or monitor-only?       -> available
           -> pull -> same image ID?              -> up-to-date
-          -> recreate (stop, rename, create, connect, start, wait healthy)
+          -> recreate (check backup volumes, stop, snapshot backup volumes,
+                       rename, create, connect, start, wait healthy)
                 -> success: remove old (+ old image if cleanup) -> updated
-                -> failure: remove new, restore old             -> rolled-back
+                -> failure: copy failed volumes + full log to failed-updates/,
+                   remove new, restore volumes exactly, restore old -> rolled-back
                 -> failure, rollback disabled: keep both        -> kept-unhealthy
           -> Outpost itself (last): a helper container runs the same recreate,
              and the Outpost running afterwards records the result
@@ -222,7 +225,7 @@ Dashboard check/update ─┴─> Scheduler (one cycle at a time)
 4. **Recreate** — The container is swapped with rollback on failure. Outpost's own container is checked last and swapped by a short-lived helper container, so the swap survives Outpost stopping.
 5. **Report** — Results are stored for the API and metrics and sent to notification targets.
 
-The data directory (`OUTPOST_DATA_DIRECTORY`) holds all persistent state: the SQLite database (account, sessions, tokens, settings, notification targets, registry sign-ins, rejected images), the installation key, the update history (last 50 checks), the image-config cache, and the self-update hand-off file.
+The data directory (`OUTPOST_DATA_DIRECTORY`) holds all persistent state: the SQLite database (account, sessions, tokens, settings, the Backup volumes setting by container name, notification targets, registry sign-ins, rejected images), the installation key, the update history (last 50 checks), the image-config cache, the self-update hand-off file, `volume-backups/` (volume snapshots staged during an update, removed afterwards or by the startup sweep unless marked `PRESERVED.txt`), and `failed-updates/` (copies of a failed update's backed-up volumes and logs, kept until deleted, newest 3 per container).
 
 ### Error Strategy
 
@@ -247,6 +250,11 @@ The data directory (`OUTPOST_DATA_DIRECTORY`) holds all persistent state: the SQ
 ### Platform and Domain Rules
 
 <!-- Record rules imposed by the project's platforms or domain. Use fourth-level subsections here when different platforms need separate rules. -->
+
+- **Failed-update log** — `container.log` in a failed-update folder is the replacement's whole log (stdout and stderr, Docker timestamps) up to the failure decision, streamed to disk, never buffered in memory. It shares the volume backup limit with the volume copies, which are saved first; a longer log keeps its beginning and end with a "… N bytes omitted …" line between. A log that can't be read is noted in the README and never fails the rollback.
+- **Failed-update timeline** — The README has a "What happened, step by step" section: every step from stopping the old container, each health check poll, the failure decision, and the capture, through the restore and restarting the old container, each with its UTC time.
+- **Shared-volume re-check** — Right before a restore helper empties a volume, Outpost lists the containers again, leaving out only these exact container IDs: the old container, the failed replacement, Outpost's own running container (the self-update helper when Outpost updates itself), and the restore helpers this restore created. Labels and names are never trusted for this, since an image can copy them. A volume another container now mounts, or one it can't check, is never emptied: its snapshot is restored over the current contents with the needs-check message, and the timeline names it.
+- **Free-space pre-flight** — Before a volume snapshot and before a failed-update copy, Outpost checks free space on the disk holding the target folder (`readFreeDiskBytes`) against the whole volume backup limit plus 10% or 1 GiB, whichever is larger (`freeSpaceNeeded`). Too little before the snapshot skips the update without stopping the container; too little before the copy saves no volume copies and falls back to the merge restore with the needs-check message. A disk that fills mid-stream (`ENOSPC`) is a snapshot or copy failure, with the partial file removed, never a crash. An unreadable free-space value is logged and the backup goes ahead.
 
 ### Compatibility
 

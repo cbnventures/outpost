@@ -7,6 +7,7 @@ import type {
   SelfUpdateRequest,
   UpdateReport,
   UpdateResult,
+  UpdaterOptions,
   UpdateStatus,
 } from 'outpost-package-updater';
 
@@ -47,6 +48,8 @@ export type SelfUpdate_Settings_Identity = SelfUpdate_Identity;
 
 export type SelfUpdate_Settings_StopTimeoutSeconds = number;
 
+export type SelfUpdate_Settings_VolumeBackupMaxMib = number;
+
 export type SelfUpdate_Settings = {
   cleanup: SelfUpdate_Settings_Cleanup;
   dataDirectory: SelfUpdate_Settings_DataDirectory;
@@ -54,6 +57,7 @@ export type SelfUpdate_Settings = {
   healthTimeoutSeconds: SelfUpdate_Settings_HealthTimeoutSeconds;
   identity: SelfUpdate_Settings_Identity;
   stopTimeoutSeconds: SelfUpdate_Settings_StopTimeoutSeconds;
+  volumeBackupMaxMib: SelfUpdate_Settings_VolumeBackupMaxMib;
 };
 
 export type SelfUpdate_Context_Engine = Pick<DockerEngine, 'createContainer' | 'inspectContainer' | 'removeContainer' | 'removeImage' | 'startContainer' | 'stopContainer'>;
@@ -256,3 +260,14 @@ export type SelfUpdate_WaitForExit_Poll = () => Promise<number | undefined>;
 export type SelfUpdate_WaitForExit_Inspected = DockerContainerInspect | undefined;
 
 export type SelfUpdate_WaitForExit_ErrorMessage = string;
+
+/**
+ * Self Update - Helper Updater Options.
+ *
+ * @since 1.3.0
+ */
+export type SelfUpdate_HelperUpdaterOptions_Updater = UpdaterOptions;
+
+export type SelfUpdate_HelperUpdaterOptions_Pending = Handoff_Pending;
+
+export type SelfUpdate_HelperUpdaterOptions_Returns = UpdaterOptions;

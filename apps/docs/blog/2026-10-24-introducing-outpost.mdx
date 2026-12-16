@@ -19,7 +19,7 @@ tags:
 
 Keeping a home server's containers current is easy to automate and easy to regret. One bad image at 4 a.m. and a service you rely on is down until you notice.
 
-Outpost is our answer: a self-hosted container updater that keeps your images current and undoes an update when it breaks.
+Outpost is our answer: a self-hosted container updater that keeps your images current and rolls back the container and image when an update breaks.
 
 {/* truncate */}
 
@@ -35,7 +35,7 @@ On a schedule you choose, Outpost checks each running container's registry for a
 
 - **Recreates the container** — With the same environment, ports, volumes, and networks, including anonymous volumes.
 - **Waits for it to prove itself** — The new container must turn healthy, or keep running for a few seconds if it has no healthcheck.
-- **Rolls back if it doesn't** — The previous container is restarted under its original name.
+- **Rolls back if it doesn't** — The previous container and image are restarted under the original name.
 
 Up-to-date containers cost a single digest lookup, so nothing is downloaded unless there is something new.
 

@@ -1,5 +1,10 @@
 # outpost-package-docker-engine
 
+## 1.3.0 - 2026-12-16
+
+### ADDED
+- Calls to copy files out of and into a container, wait for a container to stop, and stream its whole log to a file, keeping the beginning and end when it is too big. The container list now includes each container's mounts.
+
 ## 1.2.6 - 2026-12-12
 
 ### UPDATED

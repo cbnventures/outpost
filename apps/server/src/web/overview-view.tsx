@@ -4,7 +4,10 @@ import {
 } from 'react';
 
 import { summaryFor } from '@/web/api.ts';
-import { ConfirmDialog } from '@/web/confirm-dialog.tsx';
+import {
+  UpdateAllConfirmDialog,
+  updateAllSummary,
+} from '@/web/containers-view.tsx';
 import {
   formatDate,
   formatDuration,
@@ -200,13 +203,7 @@ export const OverviewView = (props: Web_Components_OverviewView_Props): Web_Over
 
   const lastReport: Web_OverviewView_OverviewView_LastReport = overview['lastReport'] ?? null;
   const managedCount: Web_OverviewView_OverviewView_ManagedCount = (containers === null) ? 0 : containers.filter((container) => container['managed']).length;
-  const availableCount: Web_OverviewView_OverviewView_AvailableCount = (containers === null) ? 0 : containers.filter((container) => {
-    return (
-      container['managed'] === true
-      && container['monitorOnly'] === false
-      && container['lastStatus'] === 'available'
-    );
-  }).length;
+  const availableCount: Web_OverviewView_OverviewView_AvailableCount = updateAllSummary(containers)['count'];
   const failed: Web_OverviewView_OverviewView_Failed = (lastReport === null) ? 0 : failedCount(lastReport['results']);
   const available: Web_OverviewView_OverviewView_Available = (lastReport === null) ? 0 : countOf(lastReport, 'available');
   const startedBy: Web_OverviewView_OverviewView_StartedBy = (lastReport === null) ? '' : triggerLabel(lastReport['trigger']);
@@ -371,12 +368,8 @@ export const OverviewView = (props: Web_Components_OverviewView_Props): Web_Over
         </section>
       </div>
 
-      <ConfirmDialog
-        busy={false}
-        busyLabel=""
-        confirmLabel="Update all"
-        error=""
-        message="Outpost checks every managed container, applies newer images, and updates itself last if needed. Monitor-only containers stay unchanged."
+      <UpdateAllConfirmDialog
+        containers={containers}
         onCancel={() => setConfirmingUpdateAll(false)}
         onConfirm={() => {
           setConfirmingUpdateAll(false);
@@ -386,8 +379,6 @@ export const OverviewView = (props: Web_Components_OverviewView_Props): Web_Over
           return;
         }}
         open={confirmingUpdateAll}
-        title="Update all available containers?"
-        tone="primary"
       />
     </section>
   );

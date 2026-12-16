@@ -4,9 +4,12 @@ import {
   parseImageReference,
 } from 'outpost-package-registry';
 
+import { chosenBackupPaths } from './backup.js';
 import { recreateContainer } from './recreate.js';
 import {
+  ENABLE_LABEL,
   MONITOR_ONLY_LABEL,
+  resolveMonitorOnly,
   selectContainers,
   sortByDependencies,
 } from './select.js';
@@ -29,6 +32,8 @@ import type {
   Run_CheckContainer_LookupError,
   Run_CheckContainer_LookupStatus,
   Run_CheckContainer_MonitorOnly,
+  Run_CheckContainer_MonitorOnlyNote,
+  Run_CheckContainer_MonitorOnlyState,
   Run_CheckContainer_Name,
   Run_CheckContainer_NetworkMode,
   Run_CheckContainer_NewImageReference,
@@ -399,14 +404,16 @@ async function checkContainer(container: Run_CheckContainer_Container, options: 
     };
   }
 
-  const monitorOnly: Run_CheckContainer_MonitorOnly = options['monitorOnly'] === true || (inspected['Config']['Labels'] ?? {})[MONITOR_ONLY_LABEL] === 'true';
+  const monitorOnlyState: Run_CheckContainer_MonitorOnlyState = resolveMonitorOnly(reference, inspected['Config']['Labels'] ?? {}, options);
+  const monitorOnly: Run_CheckContainer_MonitorOnly = monitorOnlyState['monitorOnly'];
+  const monitorOnlyNote: Run_CheckContainer_MonitorOnlyNote = (monitorOnlyState['reason'] === 'database-default') ? ` (database image kept in monitor-only mode; set ${ENABLE_LABEL}=true or ${MONITOR_ONLY_LABEL}=false to allow automatic updates)` : '';
 
   if (monitorOnly === true && remoteDigest !== undefined) {
     return {
       container: name,
       image: reference,
       status: 'available',
-      detail: `New digest ${remoteDigest}`,
+      detail: `New digest ${remoteDigest}${monitorOnlyNote}`,
     };
   }
 
@@ -434,7 +441,7 @@ async function checkContainer(container: Run_CheckContainer_Container, options: 
       container: name,
       image: reference,
       status: 'available',
-      detail: `New image ${pulledImage['Id']}`,
+      detail: `New image ${pulledImage['Id']}${monitorOnlyNote}`,
     };
   }
 
@@ -458,6 +465,7 @@ async function checkContainer(container: Run_CheckContainer_Container, options: 
       reference,
       results: [...cycle['results']],
       startedAt: cycle['startedAt'],
+      backupVolumes: chosenBackupPaths(options['backupVolumeSelections'], name),
     });
   }
 

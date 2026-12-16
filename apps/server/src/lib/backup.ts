@@ -19,7 +19,10 @@ import {
   notificationServiceSchema,
 } from './notifications.js';
 import { notificationEvents } from './notifier.js';
-import { runtimeSettings } from './schema.js';
+import {
+  backupVolumeSelections,
+  runtimeSettings,
+} from './schema.js';
 
 import type {
   Lib_Backup_AccessTokenMapper,
@@ -405,7 +408,7 @@ export const backupDocumentSchema: Lib_Backup_DocumentSchema = z.object({
     registry: z.string().trim().min(1).max(255).regex(registryHostPattern),
     username: z.string().trim().min(1).max(255),
   }).strict()).max(1000).optional(),
-  settings: runtimeSettings.optional(),
+  settings: runtimeSettings.extend({ backupVolumes: backupVolumeSelections.optional() }).optional(),
   version: z.literal(1),
 }).strict().superRefine(validateDocument);
 

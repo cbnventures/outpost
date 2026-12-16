@@ -2,6 +2,7 @@ import type {
   Dispatch,
   FormEvent,
   ReactElement,
+  RefObject,
   SetStateAction,
 } from 'react';
 
@@ -30,6 +31,12 @@ export type Web_ConfirmIdentityStep_ConfirmIdentityStep_SetBusy = Dispatch<SetSt
 export type Web_ConfirmIdentityStep_ConfirmIdentityStep_ErrorState = [string, Dispatch<SetStateAction<string>>];
 export type Web_ConfirmIdentityStep_ConfirmIdentityStep_Error = string;
 export type Web_ConfirmIdentityStep_ConfirmIdentityStep_SetError = Dispatch<SetStateAction<string>>;
+export type Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordInvalidState = [boolean, Dispatch<SetStateAction<boolean>>];
+export type Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordInvalid = boolean;
+export type Web_ConfirmIdentityStep_ConfirmIdentityStep_SetPasswordInvalid = Dispatch<SetStateAction<boolean>>;
+export type Web_ConfirmIdentityStep_ConfirmIdentityStep_ErrorId = string;
+export type Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordField = HTMLInputElement | null;
+export type Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordRef = RefObject<Web_ConfirmIdentityStep_ConfirmIdentityStep_PasswordField>;
 export type Web_ConfirmIdentityStep_ConfirmIdentityStep_Finish_Grant = string;
 export type Web_ConfirmIdentityStep_ConfirmIdentityStep_Finish_Returns = Promise<void>;
 export type Web_ConfirmIdentityStep_ConfirmIdentityStep_Finish = (grant: Web_ConfirmIdentityStep_ConfirmIdentityStep_Finish_Grant) => Web_ConfirmIdentityStep_ConfirmIdentityStep_Finish_Returns;

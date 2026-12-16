@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -47,6 +48,8 @@ import type {
   Web_NotificationsView_NotificationsView_ErrorState,
   Web_NotificationsView_NotificationsView_Events,
   Web_NotificationsView_NotificationsView_EventsState,
+  Web_NotificationsView_NotificationsView_Heading,
+  Web_NotificationsView_NotificationsView_HeadingRef,
   Web_NotificationsView_NotificationsView_Interpreter,
   Web_NotificationsView_NotificationsView_Load,
   Web_NotificationsView_NotificationsView_Load_NextEvents,
@@ -57,6 +60,7 @@ import type {
   Web_NotificationsView_NotificationsView_Reload,
   Web_NotificationsView_NotificationsView_Reload_Returns,
   Web_NotificationsView_NotificationsView_Remove,
+  Web_NotificationsView_NotificationsView_Remove_Heading,
   Web_NotificationsView_NotificationsView_Remove_Returns,
   Web_NotificationsView_NotificationsView_Remove_Target,
   Web_NotificationsView_NotificationsView_RemoveError,
@@ -226,6 +230,7 @@ export const NotificationsView = (props: Web_Notifications_ViewProps): Web_Notif
   const errorState: Web_NotificationsView_NotificationsView_ErrorState = useState<Web_NotificationsView_NotificationsView_Error>('');
   const error: Web_NotificationsView_NotificationsView_Error = errorState[0];
   const setError: Web_NotificationsView_NotificationsView_SetError = errorState[1];
+  const headingRef: Web_NotificationsView_NotificationsView_HeadingRef = useRef<Web_NotificationsView_NotificationsView_Heading>(null);
 
   /**
    * Notifications View - Load.
@@ -304,6 +309,13 @@ export const NotificationsView = (props: Web_Notifications_ViewProps): Web_Notif
       setRemoving(null);
       showToast(`${target['name']} removed.`, true);
       await reload();
+
+      // The Remove button that opened the dialog went with its row, so focus moves to the section heading.
+      const heading: Web_NotificationsView_NotificationsView_Remove_Heading = headingRef.current;
+
+      if (heading !== null) {
+        heading.focus();
+      }
     } catch (caughtError) {
       setRemoveError(summaryFor(caughtError, [], 'The notification could not be removed.'));
     } finally {
@@ -382,7 +394,7 @@ export const NotificationsView = (props: Web_Notifications_ViewProps): Web_Notif
       <div className="panel">
         <section className="form-section">
           <div className="form-section-head">
-            <h2>Destinations</h2>
+            <h2 ref={headingRef} tabIndex={-1}>Destinations</h2>
             {(targets === null) ? null : <span>{`${targets.length} ${destinationNoun}`}</span>}
           </div>
           {(targets === null) ? (

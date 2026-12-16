@@ -40,7 +40,7 @@ export type Shared_ImageInspect = DockerImageInspect;
  *
  * @since 0.0.1
  */
-export type Shared_Engine = Pick<DockerEngine, 'listContainers' | 'inspectContainer' | 'inspectImage' | 'pullImage' | 'stopContainer' | 'startContainer' | 'renameContainer' | 'removeContainer' | 'createContainer' | 'connectNetwork' | 'removeImage'>;
+export type Shared_Engine = Pick<DockerEngine, 'listContainers' | 'inspectContainer' | 'inspectImage' | 'pullImage' | 'stopContainer' | 'startContainer' | 'renameContainer' | 'removeContainer' | 'createContainer' | 'connectNetwork' | 'removeImage'> & Partial<Pick<DockerEngine, 'getContainerArchive' | 'putContainerArchive' | 'streamContainerLogs' | 'waitContainer'>>;
 
 /**
  * Shared - Label Mode.
@@ -48,6 +48,27 @@ export type Shared_Engine = Pick<DockerEngine, 'listContainers' | 'inspectContai
  * @since 0.0.1
  */
 export type Shared_LabelMode = 'opt-in' | 'opt-out';
+
+/**
+ * Shared - Monitor Only Reason.
+ *
+ * @since 1.3.0
+ */
+export type Shared_MonitorOnlyReason = 'global' | 'label' | 'database-default';
+
+/**
+ * Shared - Monitor Only State.
+ *
+ * @since 1.3.0
+ */
+export type Shared_MonitorOnlyState_MonitorOnly = boolean;
+
+export type Shared_MonitorOnlyState_Reason = Shared_MonitorOnlyReason | undefined;
+
+export type Shared_MonitorOnlyState = {
+  monitorOnly: Shared_MonitorOnlyState_MonitorOnly;
+  reason: Shared_MonitorOnlyState_Reason;
+};
 
 /**
  * Shared - Cycle Action.
@@ -125,6 +146,14 @@ export type Shared_Options_SettleSeconds = number;
 
 export type Shared_Options_SelfId = string | undefined;
 
+export type Shared_Options_VolumeBackupMaxMib = number | undefined;
+
+export type Shared_Options_VolumeBackupDirectory = string | undefined;
+
+export type Shared_Options_FailedUpdateDirectory = string | undefined;
+
+export type Shared_Options_BackupVolumeSelections = Record<string, string[]> | undefined;
+
 export type Shared_Options = {
   labelMode: Shared_Options_LabelMode;
   monitorOnly: Shared_Options_MonitorOnly;
@@ -133,6 +162,10 @@ export type Shared_Options = {
   healthTimeoutSeconds: Shared_Options_HealthTimeoutSeconds;
   settleSeconds: Shared_Options_SettleSeconds;
   selfId: Shared_Options_SelfId;
+  volumeBackupMaxMib?: Shared_Options_VolumeBackupMaxMib;
+  volumeBackupDirectory?: Shared_Options_VolumeBackupDirectory;
+  failedUpdateDirectory?: Shared_Options_FailedUpdateDirectory;
+  backupVolumeSelections?: Shared_Options_BackupVolumeSelections;
 };
 
 /**
@@ -152,6 +185,8 @@ export type Shared_SelfUpdateRequest_Results = Shared_Result[];
 
 export type Shared_SelfUpdateRequest_StartedAt = string;
 
+export type Shared_SelfUpdateRequest_BackupVolumes = string[];
+
 export type Shared_SelfUpdateRequest = {
   container: Shared_SelfUpdateRequest_Container;
   newImageId: Shared_SelfUpdateRequest_NewImageId;
@@ -159,6 +194,7 @@ export type Shared_SelfUpdateRequest = {
   reference: Shared_SelfUpdateRequest_Reference;
   results: Shared_SelfUpdateRequest_Results;
   startedAt: Shared_SelfUpdateRequest_StartedAt;
+  backupVolumes?: Shared_SelfUpdateRequest_BackupVolumes;
 };
 
 /**
@@ -206,6 +242,8 @@ export type Shared_Dependencies_PruneImageConfigs = () => Promise<void>;
 
 export type Shared_Dependencies_LogWarn = (message: string) => void;
 
+export type Shared_Dependencies_FreeDiskBytes = (path: string) => number;
+
 export type Shared_Dependencies = {
   engine: Shared_Dependencies_Engine;
   fetchFunction: Shared_Dependencies_FetchFunction;
@@ -220,6 +258,7 @@ export type Shared_Dependencies = {
   pruneImageConfigs?: Shared_Dependencies_PruneImageConfigs;
   updateSelf?: Shared_Dependencies_UpdateSelf;
   logWarn?: Shared_Dependencies_LogWarn;
+  freeDiskBytes?: Shared_Dependencies_FreeDiskBytes;
 };
 
 /**

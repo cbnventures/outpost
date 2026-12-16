@@ -10,6 +10,7 @@ import {
   Runner as ImageConfigCache,
 } from './image-config-cache.js';
 import { logInfo, logWarn } from './lib/logger.js';
+import { helperUpdaterOptions } from './self-update.js';
 
 import type {
   SelfUpdateHelper_Config,
@@ -30,7 +31,8 @@ import type {
  * Self Update Helper - Config.
  *
  * Outpost's own settings, read from the environment it copied into this
- * helper, so the swap uses the same Docker host and timeouts.
+ * helper, so the swap uses the same Docker host. The volume backup limit
+ * comes from the self-update file.
  *
  * @since 1.0.0
  */
@@ -120,7 +122,7 @@ try {
   const imageConfig: SelfUpdateHelper_ImageConfig = await resolveImageConfig(inspected['Image'], engine, imageConfigCache);
 
   // The same swap every other container gets: stop, rename, start the new one, wait, or roll back.
-  const result: SelfUpdateHelper_Result = await recreateContainer(inspected, imageConfig, reference, config['updater'], {
+  const result: SelfUpdateHelper_Result = await recreateContainer(inspected, imageConfig, reference, helperUpdaterOptions(config['updater'], pending), {
     engine,
     logWarn: (message) => {
       logWarn('updater', message);

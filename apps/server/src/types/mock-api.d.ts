@@ -56,12 +56,24 @@ export type MockApi_MockReport = {
 // MockApi_MockHistoryEntry is one day's result for a container: [status, detail, summary].
 export type MockApi_MockHistoryEntry = [MockApi_MockStatus, string, string?];
 
+export type MockApi_MockMount = {
+  eligible: boolean;
+  label?: boolean;
+  path: string;
+  reason?: string;
+  volumeName?: string;
+};
+
 export type MockApi_MockContainer = {
+  backupVolumeMounts?: MockApi_MockMount[];
+  backupVolumes?: string[];
+  databaseImage?: boolean;
   history: Record<number, MockApi_MockHistoryEntry>;
   id: string;
   image: string;
   managed: boolean;
   monitorOnly: boolean;
+  monitorOnlyReason?: 'database-default' | 'global' | 'label';
   name: string;
   note: string;
   self?: boolean;
@@ -78,6 +90,7 @@ export type MockApi_MockRuntimeSettings = {
   schedule: string;
   settleSeconds: number;
   stopTimeoutSeconds: number;
+  volumeBackupMaxMib: number;
 };
 
 export type MockApi_MockNotificationService = 'apprise' | 'discord' | 'email' | 'gotify' | 'matrix' | 'ntfy' | 'ntfy-reverse-proxy' | 'pushover' | 'slack' | 'telegram' | 'webhook';
@@ -111,7 +124,9 @@ export type MockApi_MockBackupDocument = {
     registry: string;
     username: string;
   }[];
-  settings?: MockApi_MockRuntimeSettings;
+  settings?: MockApi_MockRuntimeSettings & {
+    backupVolumes?: Record<string, string[]>;
+  };
   version: 1;
 };
 
@@ -375,9 +390,13 @@ export type MockApi_HandleRequest_TokenHashes = Set<string>;
 export type MockApi_HandleRequest_FileRegistries = NonNullable<MockApi_MockBackupDocument['registries']>;
 export type MockApi_HandleRequest_FileTargets = NonNullable<MockApi_MockBackupDocument['notifications']>;
 export type MockApi_HandleRequest_FileTokens = NonNullable<MockApi_MockBackupDocument['accessTokens']>;
-export type MockApi_HandleRequest_DocumentSettings = MockApi_MockRuntimeSettings | undefined;
+export type MockApi_HandleRequest_DocumentSettings = MockApi_MockBackupDocument['settings'];
+export type MockApi_HandleRequest_ImportedSettings = MockApi_MockRuntimeSettings & {
+  backupVolumes?: Record<string, string[]>;
+};
 export type MockApi_HandleRequest_SettingsChanged = number;
 export type MockApi_HandleRequest_SettingsKey = keyof MockApi_MockRuntimeSettings;
+export type MockApi_HandleRequest_PluralSuffix = '' | 's';
 export type MockApi_HandleRequest_PreviewSections = {
   file: string;
   here: string;
@@ -531,6 +550,9 @@ export type MockApi_LiveResult_Container = MockApi_MockContainer;
 export type MockApi_LiveResult_Action = MockApi_MockAction;
 export type MockApi_LiveResult_Returns = MockApi_MockResult;
 export type MockApi_LiveResult_Result = MockApi_MockResult;
+export type MockApi_LiveResult_Blocked = MockApi_DescribeBackupVolumeMounts_Mount | undefined;
+export type MockApi_LiveResult_Source = string;
+export type MockApi_LiveResult_Reason = string;
 
 /**
  * Mock API.
@@ -1004,3 +1026,49 @@ export type MockApi_UnknownFields_Fields = string[];
  */
 export type MockApi_UsernameIssue_Value = string;
 export type MockApi_UsernameIssue_Returns = string;
+
+/**
+ * Mock API - Backup Volumes.
+ *
+ * @since 1.3.0
+ */
+export type MockApi_BackupVolumeSelections = Record<string, string[]>;
+
+export type MockApi_ChosenBackupPaths_ContainerName = string;
+
+export type MockApi_ChosenBackupPaths_Returns = string[];
+
+export type MockApi_DescribeBackupVolumeMounts_Container = MockApi_MockContainer;
+
+export type MockApi_DescribeBackupVolumeMounts_MockMounts = MockApi_MockMount[];
+
+export type MockApi_DescribeBackupVolumeMounts_SettingPaths = string[];
+
+export type MockApi_DescribeBackupVolumeMounts_Mount = {
+  eligible: boolean;
+  path: string;
+  reason?: string;
+  selected: boolean;
+  source?: 'label' | 'setting';
+  volumeName?: string;
+};
+
+export type MockApi_DescribeBackupVolumeMounts_Returns = MockApi_DescribeBackupVolumeMounts_Mount[];
+
+export type MockApi_DescribeBackupVolumeMounts_Chosen = boolean;
+
+export type MockApi_DescribeBackupVolumeMounts_Source = 'label' | 'setting' | undefined;
+
+export type MockApi_HandleRequest_ContainerName = string;
+
+export type MockApi_HandleRequest_MockContainer = MockApi_MockContainer | undefined;
+
+export type MockApi_HandleRequest_RequestedPaths = string[];
+
+export type MockApi_HandleRequest_Described = MockApi_DescribeBackupVolumeMounts_Returns;
+
+export type MockApi_HandleRequest_MockMount = MockApi_DescribeBackupVolumeMounts_Mount | undefined;
+
+export type MockApi_HandleRequest_Refusal = string | undefined;
+
+export type MockApi_HandleRequest_RequestedPathList = ArrayLike<unknown>;

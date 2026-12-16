@@ -18,6 +18,12 @@ export const containerSummarySchema = z.looseObject({
     NetworkMode: z.string().optional(),
     AutoRemove: z.boolean().optional(),
   }).optional(),
+  Mounts: z.array(z.looseObject({
+    Type: z.string(),
+    Name: z.string().optional(),
+    Source: z.string().optional(),
+    Destination: z.string(),
+  })).optional(),
   State: z.string(),
 });
 
@@ -168,4 +174,16 @@ export const errorResponseSchema = z.object({
 export const pullProgressSchema = z.looseObject({
   status: z.string().optional(),
   error: z.string().optional(),
+});
+
+/**
+ * Schema - Wait Response Schema.
+ *
+ * Validates the response of the container wait endpoint, which reports
+ * the exit code once the container has stopped.
+ *
+ * @since 1.3.0
+ */
+export const waitResponseSchema = z.looseObject({
+  StatusCode: z.number().int(),
 });

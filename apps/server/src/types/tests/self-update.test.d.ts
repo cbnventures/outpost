@@ -7,12 +7,26 @@ import type {
 import type { Mock, MockInstance } from 'vitest';
 
 import type { Runner as Handoff } from '../../handoff.js';
+import type { Config_LoadConfig_Settings_Updater } from '../config.d.ts';
 import type { Handoff_Pending } from '../handoff.d.ts';
 import type {
   SelfUpdate_Context_Engine,
   SelfUpdate_HelperPlan,
   SelfUpdate_Settings,
 } from '../self-update.d.ts';
+
+/**
+ * Tests - Self Update - Create Context.
+ *
+ * @since 1.0.0
+ */
+export type Tests_SelfUpdate_CreateContext_FileName = string;
+
+export type Tests_SelfUpdate_CreateContext_HelperExitCode = number | undefined;
+
+export type Tests_SelfUpdate_CreateContext_Returns = Tests_SelfUpdate_FakeContext;
+
+export type Tests_SelfUpdate_CreateContext_Clock = number;
 
 /**
  * Tests - Self Update.
@@ -50,19 +64,6 @@ export type Tests_SelfUpdate_FakeContext = {
 };
 
 /**
- * Tests - Self Update - Create Context.
- *
- * @since 1.0.0
- */
-export type Tests_SelfUpdate_CreateContext_FileName = string;
-
-export type Tests_SelfUpdate_CreateContext_HelperExitCode = number | undefined;
-
-export type Tests_SelfUpdate_CreateContext_Returns = Tests_SelfUpdate_FakeContext;
-
-export type Tests_SelfUpdate_CreateContext_Clock = number;
-
-/**
  * Tests - Self Update - Finish Self Update - Finishes An Update And Removes The Previous Image.
  *
  * @since 1.0.0
@@ -90,6 +91,15 @@ export type Tests_SelfUpdate_FinishSelfUpdate_LeavesAHelperThatIsStillRunningAft
 export type Tests_SelfUpdate_FinishSelfUpdate_LeavesAHelperThatIsStillRunningAfterTheWait_Report = UpdateReport;
 
 /**
+ * Tests - Self Update - Finish Self Update - Remembers An Image That Was Rolled Back.
+ *
+ * @since 1.0.0
+ */
+export type Tests_SelfUpdate_FinishSelfUpdate_RemembersAnImageThatWasRolledBack_Context = Tests_SelfUpdate_FakeContext;
+
+export type Tests_SelfUpdate_FinishSelfUpdate_RemembersAnImageThatWasRolledBack_Report = UpdateReport;
+
+/**
  * Tests - Self Update - Finish Self Update - Waits For A Slow Helper Past The Hand Over Deadline.
  *
  * @since 1.2.2
@@ -101,24 +111,6 @@ export type Tests_SelfUpdate_FinishSelfUpdate_WaitsForASlowHelperPastTheHandOver
 export type Tests_SelfUpdate_FinishSelfUpdate_WaitsForASlowHelperPastTheHandOverDeadline_Polls = number;
 
 export type Tests_SelfUpdate_FinishSelfUpdate_WaitsForASlowHelperPastTheHandOverDeadline_Report = UpdateReport;
-
-/**
- * Tests - Self Update - Hand Over - Stops A Helper That Never Reaches Outpost By The Hand Over Deadline.
- *
- * @since 1.2.2
- */
-export type Tests_SelfUpdate_HandOver_StopsAHelperThatNeverReachesOutpostByTheHandOverDeadline_Context = Tests_SelfUpdate_FakeContext;
-
-export type Tests_SelfUpdate_HandOver_StopsAHelperThatNeverReachesOutpostByTheHandOverDeadline_Result = UpdateResult;
-
-/**
- * Tests - Self Update - Finish Self Update - Remembers An Image That Was Rolled Back.
- *
- * @since 1.0.0
- */
-export type Tests_SelfUpdate_FinishSelfUpdate_RemembersAnImageThatWasRolledBack_Context = Tests_SelfUpdate_FakeContext;
-
-export type Tests_SelfUpdate_FinishSelfUpdate_RemembersAnImageThatWasRolledBack_Report = UpdateReport;
 
 /**
  * Tests - Self Update - Hand Over - Hands Over And Reports A Helper That Stops Early.
@@ -139,6 +131,35 @@ export type Tests_SelfUpdate_HandOver_HandsOverAndReportsAHelperThatStopsEarly_R
 export type Tests_SelfUpdate_HandOver_SkipsAnImageThatFailedToStartLastTime_Context = Tests_SelfUpdate_FakeContext;
 
 export type Tests_SelfUpdate_HandOver_SkipsAnImageThatFailedToStartLastTime_Result = UpdateResult;
+
+/**
+ * Tests - Self Update - Hand Over - Stops A Helper That Never Reaches Outpost By The Hand Over Deadline.
+ *
+ * @since 1.2.2
+ */
+export type Tests_SelfUpdate_HandOver_StopsAHelperThatNeverReachesOutpostByTheHandOverDeadline_Context = Tests_SelfUpdate_FakeContext;
+
+export type Tests_SelfUpdate_HandOver_StopsAHelperThatNeverReachesOutpostByTheHandOverDeadline_Result = UpdateResult;
+
+/**
+ * Tests - Self Update - Helper Updater Options - Gives The Helper The Saved Volume Backup Limit And Backup Volumes.
+ *
+ * @since 1.3.0
+ */
+export type Tests_SelfUpdate_HelperUpdaterOptions_GivesTheHelperTheSavedVolumeBackupLimitAndBackupVolumes_Updater = Config_LoadConfig_Settings_Updater;
+
+/**
+ * Tests - Self Update - Logs Each Step While Debug Logging Is On.
+ *
+ * @since 1.1.0
+ */
+export type Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Write = MockInstance<typeof process.stdout.write>;
+
+export type Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Context = Tests_SelfUpdate_FakeContext;
+
+export type Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Engine = Tests_SelfUpdate_RemoveExitedHelpers_RemovesOnlyStoppedHelpers_Engine;
+
+export type Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Lines = string[];
 
 /**
  * Tests - Self Update - Plan Helper - Plans A Helper With The Data And Socket Mounts.
@@ -162,19 +183,6 @@ export type Tests_SelfUpdate_PlanHelper_PlansAHelperWithTheLegacyDataMount_Plan 
 export type Tests_SelfUpdate_PlanHelper_RefusesWithoutADataVolumeOrSocketMount_WithoutData = SelfUpdate_HelperPlan | string;
 
 export type Tests_SelfUpdate_PlanHelper_RefusesWithoutADataVolumeOrSocketMount_WithoutSocket = SelfUpdate_HelperPlan | string;
-
-/**
- * Tests - Self Update - Logs Each Step While Debug Logging Is On.
- *
- * @since 1.1.0
- */
-export type Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Write = MockInstance<typeof process.stdout.write>;
-
-export type Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Context = Tests_SelfUpdate_FakeContext;
-
-export type Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Engine = Tests_SelfUpdate_RemoveExitedHelpers_RemovesOnlyStoppedHelpers_Engine;
-
-export type Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Lines = string[];
 
 /**
  * Tests - Self Update - Remove Exited Helpers - Removes Only Stopped Helpers.

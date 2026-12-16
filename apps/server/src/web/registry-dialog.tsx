@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useRef,
   useState,
 } from 'react';
 
@@ -28,8 +29,11 @@ import type {
   Web_RegistryDialog_RegistryDialog_Editing,
   Web_RegistryDialog_RegistryDialog_Error,
   Web_RegistryDialog_RegistryDialog_ErrorState,
+  Web_RegistryDialog_RegistryDialog_FieldElement,
   Web_RegistryDialog_RegistryDialog_Host,
   Web_RegistryDialog_RegistryDialog_HostIssue,
+  Web_RegistryDialog_RegistryDialog_HostProblem,
+  Web_RegistryDialog_RegistryDialog_HostRef,
   Web_RegistryDialog_RegistryDialog_HostState,
   Web_RegistryDialog_RegistryDialog_OnClose,
   Web_RegistryDialog_RegistryDialog_OnSaved,
@@ -37,7 +41,10 @@ import type {
   Web_RegistryDialog_RegistryDialog_Password,
   Web_RegistryDialog_RegistryDialog_PasswordHint,
   Web_RegistryDialog_RegistryDialog_PasswordIssue,
+  Web_RegistryDialog_RegistryDialog_PasswordProblem,
+  Web_RegistryDialog_RegistryDialog_PasswordRef,
   Web_RegistryDialog_RegistryDialog_PasswordState,
+  Web_RegistryDialog_RegistryDialog_ProblemField,
   Web_RegistryDialog_RegistryDialog_Registry,
   Web_RegistryDialog_RegistryDialog_Returns,
   Web_RegistryDialog_RegistryDialog_SetBusy,
@@ -53,6 +60,8 @@ import type {
   Web_RegistryDialog_RegistryDialog_TitleId,
   Web_RegistryDialog_RegistryDialog_Username,
   Web_RegistryDialog_RegistryDialog_UsernameIssue,
+  Web_RegistryDialog_RegistryDialog_UsernameProblem,
+  Web_RegistryDialog_RegistryDialog_UsernameRef,
   Web_RegistryDialog_RegistryDialog_UsernameState,
 } from '@/types/web/registry-dialog.d.ts';
 
@@ -90,7 +99,41 @@ export const RegistryDialog = (props: Web_Components_RegistryDialog_Props): Web_
   const setError: Web_RegistryDialog_RegistryDialog_SetError = errorState[1];
   const titleId: Web_RegistryDialog_RegistryDialog_TitleId = useId();
   const dialogRef: Web_RegistryDialog_RegistryDialog_DialogRef = useDialogFocus(open);
+  const hostRef: Web_RegistryDialog_RegistryDialog_HostRef = useRef<Web_RegistryDialog_RegistryDialog_FieldElement>(null);
+  const usernameRef: Web_RegistryDialog_RegistryDialog_UsernameRef = useRef<Web_RegistryDialog_RegistryDialog_FieldElement>(null);
+  const passwordRef: Web_RegistryDialog_RegistryDialog_PasswordRef = useRef<Web_RegistryDialog_RegistryDialog_FieldElement>(null);
   const editing: Web_RegistryDialog_RegistryDialog_Editing = registry !== null;
+
+  // When a save is refused with field errors, focus and select the first field with a problem.
+  useEffect(() => {
+    if (error === null || busy === true) {
+      return;
+    }
+
+    const hostProblem: Web_RegistryDialog_RegistryDialog_HostProblem = issueFor(error, 'registry');
+    const usernameProblem: Web_RegistryDialog_RegistryDialog_UsernameProblem = issueFor(error, 'username');
+    const passwordProblem: Web_RegistryDialog_RegistryDialog_PasswordProblem = issueFor(error, 'password');
+    let problemField: Web_RegistryDialog_RegistryDialog_ProblemField = null;
+
+    if (hostProblem !== '') {
+      problemField = hostRef.current;
+    } else if (usernameProblem !== '') {
+      problemField = usernameRef.current;
+    } else if (passwordProblem !== '') {
+      problemField = passwordRef.current;
+    }
+
+    if (problemField !== null) {
+      problemField.focus();
+
+      problemField.select();
+    }
+
+    return;
+  }, [
+    busy,
+    error,
+  ]);
 
   // Each opening starts from the registry being edited, or from empty fields for a new one.
   useEffect(() => {
@@ -200,6 +243,7 @@ export const RegistryDialog = (props: Web_Components_RegistryDialog_Props): Web_
               className="monospace"
               onChange={(event) => setHost(event.currentTarget.value)}
               placeholder="e.g. ghcr.io"
+              ref={hostRef}
               spellCheck={false}
               value={host}
             />
@@ -214,6 +258,7 @@ export const RegistryDialog = (props: Web_Components_RegistryDialog_Props): Web_
                 autoCapitalize="none"
                 autoComplete="off"
                 onChange={(event) => setUsername(event.currentTarget.value)}
+                ref={usernameRef}
                 spellCheck={false}
                 value={username}
               />
@@ -226,6 +271,7 @@ export const RegistryDialog = (props: Web_Components_RegistryDialog_Props): Web_
                 aria-invalid={passwordIssue !== ''}
                 autoComplete="off"
                 onChange={(event) => setPassword(event.currentTarget.value)}
+                ref={passwordRef}
                 type="password"
                 value={password}
               />

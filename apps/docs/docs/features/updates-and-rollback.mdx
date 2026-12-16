@@ -90,17 +90,72 @@ The update fails as soon as the container stops, reports a state other than `run
 
 When anything goes wrong after the old container was stopped, Outpost performs a <Terminology title="A failed update puts the old container back" to="/docs/reference/terminology#update-cycles">rollback</Terminology>:
 
-1. Removes the new container, if one was created.
-2. Renames the old container back to its original name.
-3. Starts the old container again.
+1. Saves a copy of the failed version's backed-up Docker volumes and its whole log, when volumes are chosen with **Backup volumes** on the Containers page or `io.cbnventures.outpost.backup-volumes` (see [Failed-Update Copies](#failed-update-copies)).
+2. Removes the new container, if one was created.
+3. Restores each volume chosen with **Backup volumes** on the Containers page or `io.cbnventures.outpost.backup-volumes` exactly as it was before the update.
+4. Renames the old container back to its original name.
+5. Starts the old container again.
 
 The result is `rolled-back`, with the reason in its detail, such as `New container is unhealthy; rolled back to the previous container`. If the <Terminology title="A failed update puts the old container back" to="/docs/reference/terminology#update-cycles">rollback</Terminology> itself fails, the result is `failed` and the detail explains both errors.
 
 Later update cycles report the rolled-back image as `held`, with `Rolled back last time; waiting for a newer image. Update this container with rollback disabled to keep and inspect the rejected image`. A newer image is tried as usual.
 
+### What Rollback Does (and Doesn't) Undo
+
+- **Restores** — The previous container, its previous image, its configuration, and any Docker volumes chosen with **Backup volumes** on the Containers page or `io.cbnventures.outpost.backup-volumes`.
+- **Does not undo** — Changes written to external databases, Docker volumes that are not backed up, or host folders (bind mounts) while the new container ran.
+- **Exact restore** — Outpost empties each backed-up volume and restores its snapshot, so files the failed version created are gone. It only does this after it has saved a copy of the failed version's data. If that copy can't be saved, Outpost restores the snapshots over the current files instead, so files the failed version created can remain, and the result asks you to check the volumes by hand. Right before emptying each volume, Outpost checks again that no other container mounts it; if one started using it during the update, or Docker can't say, that volume is restored over its current files the same way and named in the result and the README.
+
+### Volume Snapshots
+
+A <Terminology title="A copy of a Docker volume taken before an update" to="/docs/reference/terminology#update-cycles">volume snapshot</Terminology> is a copy of a Docker volume that Outpost takes while the container is stopped, so it can put the volume back if the update fails. Only Docker volumes, named or anonymous, can be backed up. Host folders (bind mounts), such as a media library you attach to the container, are never backed up, and choosing one fails the update before anything is stopped.
+
+Choose the volumes in either or both of two ways. Outpost backs up every path chosen either way:
+
+- **On the Containers page** — **Backup volumes** on a managed container's row lists its mounts as checkboxes. Outpost saves the choice under the container's name, so it stays after the container is recreated, and it is part of the settings in an export file. See [Containers](/docs/features/dashboard/#containers).
+- **With a label** — Add `io.cbnventures.outpost.backup-volumes` with a comma-separated list of the volume paths inside the container (such as `/config,/data`). On the Containers page, these paths show as checked and locked, with **Set by label**.
+
+```yaml title="compose.yml"
+services:
+  app:
+    image: ghcr.io/example/app:latest
+    labels:
+      io.cbnventures.outpost.backup-volumes: "/config,/data"
+    volumes:
+      - app-config:/config
+      - app-data:/data
+```
+
+1. **Checks before stopping** — Each chosen path, from the label or the Containers page, must be a full path inside the container, such as `/data`, and Outpost checks it before stopping anything:
+   - It starts with `/`, isn't `/` itself, and has no `.` or `..` parts.
+   - A Docker volume is mounted at exactly that path, and it is writable.
+   - Nothing else is mounted inside that volume.
+   - It isn't the volume that holds Outpost's own `/config`.
+   - No other container, running or stopped, mounts the same volume. A restore empties the volume and puts the old files back, which would change data that a sidecar or backup container still uses. The error names the volume and the other containers, such as `volume app-data is also mounted by app-backup`.
+
+   Anything else, such as a host folder (bind mount) or a `tmpfs` mount, fails the update before the container is stopped. The error names the path, its mount type, and where it was chosen: `io.cbnventures.outpost.backup-volumes` or `Backup volumes setting`. A path chosen on the Containers page that the container no longer mounts, such as after it was recreated without that volume, also stops the update, with `Backup volume /data was chosen on the Containers page but is no longer mounted on app. Clear it under Backup volumes on the Containers page. Outpost did not stop or remove any container`.
+2. **Free space check** — Before stopping anything, Outpost checks the disk that holds its data folder. It needs free space for the whole **Volume backup limit**, plus 10% of it or 1 GiB, whichever is larger. With less, it skips the update for that container and says so, such as `Not enough free disk space for the volume backup: need 1.5 GiB, have 800.0 MiB on /config/volume-backups`.
+3. **Snapshot with a size limit** — After stopping the old container, Outpost saves each volume as a tar archive in `/config/volume-backups/`. **Volume backup limit** in **Settings** caps the total size per update (default `512` MiB, at most 1,048,576 MiB, which is 1 TiB). A larger limit only works if the disk has that much free space.
+4. **Safe abort** — If a snapshot fails, exceeds the limit, or fills the disk, Outpost deletes partial files, restarts the previous container, and stops without starting the new image.
+5. **Exact restore on rollback** — For each volume, Outpost starts a short-lived helper container named `<container>-outpost-restore-<time>-<n>` from Outpost's own image, so nothing is downloaded. The helper mounts only that volume, has no network and no extra privileges, and deletes everything inside the volume. Outpost waits for it to finish, removes it, then restores the snapshot.
+6. **Cleanup or preservation** — On a healthy update or successful rollback restore, Outpost removes the temporary archives. If rollback, the helper, or a snapshot restore fails, Outpost leaves the previous container stopped and keeps the staged archives on disk so you can recover manually. The folder gets a `PRESERVED.txt` note and is never removed automatically. If Outpost itself stops in the middle of an update, its leftover folder is removed at a later start, once it's older than the longest an update can take.
+
+### Failed-Update Copies
+
+When an update of a container with backup volumes, chosen with **Backup volumes** on the Containers page or `io.cbnventures.outpost.backup-volumes`, rolls back after the new container started, Outpost first stops the failed container and saves what it left behind, so you can find out what went wrong:
+
+- **Where** — `/config/failed-updates/outpost-failedupdate-<container>-<id>-<time>/`, with the time in UTC. `<id>` is 8 characters worked out from the container's name, so two containers whose names differ only in punctuation, such as `app.v2` and `app_v2`, never share folders. Only the Outpost user can open the folder.
+- **Contents** — `README.txt` explains what happened, which images were involved, why the update failed, what Outpost did, and how to look inside. `volume-0.tar`, `volume-1.tar`, and so on hold each backed-up volume as the failed version left it. `container.log` holds everything the failed container printed (stdout and stderr), with Docker's time on each line, from its first start until Outpost decided it failed. Logs may contain sensitive data, such as passwords.
+- **Timeline** — The README has a **What happened, step by step** section: each step Outpost took, with its UTC time, from stopping the old container and every health check of the new one to the failure decision, the copies, the restore, and restarting the old container. Read it next to `container.log` to follow the update from boot to rollback.
+- **Size** — The copies and the log count against **Volume backup limit**, separately from the snapshots. A volume copy that would be larger, or that can't be saved, is deleted, the README says why, and Outpost falls back to restoring over the current files. The log gets whatever room the copies leave; if it is bigger, Outpost keeps its beginning and end and marks the bytes it left out in the middle. A log that can't be read never stops the rollback.
+- **Free space** — Before copying, Outpost checks the disk again with the same rule as the snapshots. If space is short, it saves no volume copies, keeps only as much log as fits above the margin, restores over the current files, and asks you to check the volumes by hand. It never empties a volume without a saved copy. If the disk fills during a copy, Outpost deletes the partial file and treats it the same way.
+- **How long** — The folder stays until you delete it. Outpost keeps the 3 newest folders for each container and deletes older ones when another update fails. Restarting Outpost never deletes them.
+
+List what an archive holds with `tar -tvf volume-0.tar`, and delete the folder when you're done.
+
 ### Keep a Failed Replacement
 
-The confirmation for one non-Outpost container has **Keep the new container even if it fails its health check (don't roll back)**. It is off by default. Turning it on is an explicit recovery or debugging choice: if the replacement fails to start, stops, restarts, turns unhealthy, or doesn't become healthy in time, Outpost leaves the new container exactly as Docker left it instead of restoring the old one.
+The confirmation for one non-Outpost container has **Keep the new container even if it fails its health check (don't roll back)**. It is off by default. Turning it on is an explicit recovery or debugging choice: if the replacement fails to start, stops, restarts, turns unhealthy, or doesn't become healthy in time, Outpost leaves the new container exactly as Docker left it instead of restoring the old one. For a container with backup volumes, chosen with **Backup volumes** on the Containers page or `io.cbnventures.outpost.backup-volumes`, nothing is restored and no failed-update copy is kept: the volume snapshots taken before the update are deleted, and the volumes keep whatever the new container wrote.
 
 The result is `kept-unhealthy`, shown as a failure in History, metrics, and **Update failed** notifications. The report is also marked **Rollback disabled**. Its detail records the exact kept container name, its container ID, its image ID, and a summary of the previous container's configured image, environment variable names, exposed ports, mount destinations, and networks. Environment values and labels aren't copied into the detail.
 

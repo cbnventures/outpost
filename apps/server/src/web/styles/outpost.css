@@ -262,6 +262,15 @@ html[data-theme="dark"] {
   color: var(--color-muted);
 }
 
+.container-note.container-hint {
+  font-size: var(--text-xs);
+
+  /* The label breaks only after its dots, never inside a word. */
+  & code {
+    overflow-wrap: normal;
+  }
+}
+
 /* Image references and result details prefer semantic separators, then break long tokens as a last resort. */
 .breakable-text {
   display: inline;
@@ -289,6 +298,11 @@ html[data-theme="dark"] {
   display: inline-block;
 }
 
+/* Backup volume paths wrap only between folders, like image names. */
+.backup-volume-path > span {
+  display: inline-block;
+}
+
 .container-status {
   display: flex;
   gap: var(--space-2);
@@ -313,6 +327,42 @@ html[data-theme="dark"] {
 
 .cell-image .image-name {
   font-size: var(--text-sm);
+}
+
+/* A visible border keeps the quiet Backup volumes button recognizable as a button next to Check and Update. */
+.button.container-backup-volumes {
+  margin: 0 var(--space-2) var(--space-2) 0;
+
+  border-color: var(--color-border);
+}
+
+/* Settings rows show a refused value's error in the danger color, like form fields. */
+.setting-copy > p.field-error {
+  color: var(--color-danger);
+}
+
+.setting-input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.backup-volume-list {
+  display: grid;
+  gap: var(--space-3);
+
+  margin-top: var(--space-3);
+
+  & .check-row:has(input:disabled) {
+    cursor: default;
+  }
+
+  /* A mount that can't be chosen dims its name too, not only the checkbox. */
+  & .check-row-unavailable strong {
+    color: var(--color-muted);
+  }
+
+  & strong {
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (min-width: 720px) {
@@ -372,8 +422,9 @@ html[data-theme="dark"] {
     padding-left: var(--space-4);
   }
 
+  /* Wide enough for Backup volumes and Check or Update side by side; the fixed table layout clips anything wider. */
   .container-table .cell-actions {
-    width: 7rem;
+    width: 17rem;
     padding-right: var(--space-4);
 
     text-align: right;
@@ -393,8 +444,9 @@ html[data-theme="dark"] {
     width: 13rem;
   }
 
+  /* Wide enough for a backup volume path and its note on one or two lines. */
   .container-table .cell-managed {
-    width: 8.5rem;
+    width: 14rem;
   }
 
   .container-inline {

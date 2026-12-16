@@ -182,7 +182,7 @@ The **Overview** page follows the scheduler live, so it changes as soon as a che
 - **Scheduler** — Whether Outpost is **Idle**, **Checking**, or **Updating**, the next check, the schedule in words with its time zone above its cron expression, the <Terminology title="Update everything by default, or only what you label" to="/docs/reference/terminology#container-selection">label mode</Terminology>, whether <Terminology title="Tells you about updates but never applies them" to="/docs/reference/terminology#container-selection">monitor-only</Terminology> is on, and how many containers are managed.
 - **Last run** — Whether it was a **Check** or **Update**, when it finished, how long it took, and what started it. It also counts the containers that were updated, have an update available, are up to date, or failed, and lists each result.
 - **Check now** — Resolves the registry digest for every managed container and records which ones have an update available. It never pulls an image, recreates a container, or restarts Outpost.
-- **Update all** — Appears after a check finds one or more updates. It runs the full update cycle for managed containers, keeps <Terminology title="Tells you about updates but never applies them" to="/docs/reference/terminology#container-selection">monitor-only</Terminology> containers unchanged, and updates Outpost itself last.
+- **Update all** — Appears after a check finds one or more updates. It runs the full update cycle for managed containers, keeps <Terminology title="Tells you about updates but never applies them" to="/docs/reference/terminology#container-selection">monitor-only</Terminology> containers unchanged, and updates Outpost itself last. Its count leaves out a container whose update is blocked by a backup volume that can't be backed up, and the confirmation names each one, such as **immich-server will be skipped until you fix: /import (remove from the label; host folder).**
 
 The card at the bottom of the sidebar shows the same **Idle**, **Checking**, or **Updating** status on every page. It also warns you when Docker can't be reached or the last check failed.
 
@@ -195,7 +195,24 @@ The **Containers** page lists every running container with its image, its last r
 </Frame>
 
 - **Last result** — What the most recent check or update did with that container, and when. Its time starts with **Checked** or **Updated** to match the action that produced the result. A container that no run has looked at yet shows **Not checked yet**.
-- **Managed** — **Yes**, with **Outpost itself** under Outpost's own row and **Monitor only** under <Terminology title="Tells you about updates but never applies them" to="/docs/reference/terminology#container-selection">monitor-only</Terminology> containers, or **No** with one of the reasons below. On a phone, it moves under the container's name, such as **Managed · Outpost itself**.
+- **Managed** — **Yes**, with **Outpost itself** under Outpost's own row and **Monitor only** under <Terminology title="Tells you about updates but never applies them" to="/docs/reference/terminology#container-selection">monitor-only</Terminology> containers, or **No** with one of the reasons below. On a phone, it moves under the container's name, such as **Managed · Outpost itself**. Managed containers can also show:
+  - **Database (monitor only)** — A known database image that Outpost only checks in opt-out mode, as described in [Labels and Modes](/docs/features/labels-and-modes/#monitor-only). The row says how to allow updates: add the label `io.cbnventures.outpost.enable=true`.
+  - **Database image** — A known database image that Outpost is allowed to update.
+  - **Backup volumes:** — The Docker volumes Outpost snapshots before each update, one path per line, as described in [Volume Snapshots](/docs/features/updates-and-rollback/#volume-snapshots). **(label)** marks a path from `io.cbnventures.outpost.backup-volumes`, and **(set here)** one chosen with **Backup volumes** below. **(no longer mounted)** marks a path chosen here that the container doesn't mount anymore, such as after it was recreated without that volume. A chosen path that can't be backed up gives the reason, such as **(also used by jellyfin: can't back up)**, or **(label, host folder: can't back up)** for a path from the label. A label path the container doesn't mount shows **(label, not mounted: can't back up)**. Updates of that container stop before anything changes until you clear it or remove it from the label.
+- **Backup volumes** — A button on a managed container's row that opens the list of its mounts, one checkbox per path inside the container, with the Docker volume's name under it. Check the volumes Outpost should back up, then **Save**. Outpost keeps the choice under the container's name, so it stays after the container is recreated. Paths set by `io.cbnventures.outpost.backup-volumes` are checked and locked, with **Set by label**. Mounts that can't be backed up are unchecked, locked, and dimmed, with the reason and **can't be backed up** shown under them, such as **Host folder · can't be backed up**:
+  - **Host folder** — A bind mount. Host folders are never backed up.
+  - **Read-only** — A volume the container can't write to.
+  - **Also used by** — A volume that another container, running or stopped, also mounts.
+  - **Holds Outpost's own data** — The volume with Outpost's `/config`.
+  - **Another mount sits inside it** — Something else is mounted inside the volume.
+  - **Docker didn't report this volume's name** — A volume Docker lists without a name.
+  - **Temporary (tmpfs) mount** — A `tmpfs` mount, kept in memory. It isn't a Docker volume.
+  - **Named pipe (npipe) mount** — A Windows named pipe. It isn't a Docker volume.
+  - **Image mount** — Any other mount type, such as `image`, named in the reason. It isn't a Docker volume.
+  - **No longer mounted** — A path chosen earlier that the container doesn't mount anymore.
+  - **Not mounted** — A path in `io.cbnventures.outpost.backup-volumes` that the container doesn't mount, listed checked and locked.
+
+  A volume chosen earlier that can no longer be backed up, such as one another container started using, stays checked with its reason and **Clear this to save.** Once unchecked it reads **Cleared. Save to remove it.** and can be checked again until you save. A label path that can't be backed up says **Remove it from the label to allow updates.** A path chosen earlier that the container no longer mounts is listed too, checked, with **No longer mounted. Clear this to save.** Uncheck it and **Save** to clear it; the button shows even when the container has no mounts left. Choices are kept by container name until you clear them, including while a container is removed and recreated. Outpost keeps choices for up to 1000 containers.
 - **Refresh** — Loads the list again.
 
 | Reason                      | Why Outpost leaves the container alone                                                                        |
@@ -216,9 +233,15 @@ Managed containers have their own button:
 
 - **Check** — Resolves the container image's registry digest without pulling or recreating anything.
 - **Update** — Replaces **Check** after a check reports **Update available**. It opens a confirmation, then applies the newer image to that container. <Terminology title="Tells you about updates but never applies them" to="/docs/reference/terminology#container-selection">Monitor-only</Terminology> containers keep **Check** and are never recreated.
-- **Update all** — Applies every available managed update in one cycle. Outpost itself stays last, and normal rollback always stays on.
+- **Update all** — Applies every available managed update in one cycle. Outpost itself stays last, and normal rollback always stays on. The count and the confirmation work as on the Overview page: a container blocked by a backup volume that can't be backed up isn't counted and is named as skipped.
 
-Every one-container update asks first. For a container other than Outpost, **Keep the new container even if it fails its health check (don't roll back)** is off by default. Turn it on only when you are prepared to inspect or recover a stopped or unhealthy replacement manually. Outpost keeps the previous image and saves its image ID and a non-secret configuration summary in History. The run is still a failure and is marked **Rollback disabled**.
+Every one-container update asks first. For a container other than Outpost, the confirmation explains what rollback restores and, when they apply, adds:
+
+- **Backup volumes** — Which Docker volumes Outpost snapshots, from the label and from **Backup volumes**, and that a failed update is copied to `/config/failed-updates/` before the volumes are restored exactly. With rollback off, it says nothing is restored instead. Only volumes Outpost can back up are listed.
+- **Database warning** — For a known database image, a highlighted note that a rollback may not undo changes to its stored data, with a reminder to back up its data first.
+- **Paths to fix first** — When a chosen path can't be backed up, a red note lists what to change, such as **Outpost won't update immich-server until you fix: /import (remove from the label; host folder); /old-data (clear under Backup volumes; no longer mounted).** **Update** stays off until you fix them.
+
+For a container other than Outpost, **Keep the new container even if it fails its health check (don't roll back)** is off by default. Turn it on only when you are prepared to inspect or recover a stopped or unhealthy replacement manually. Outpost keeps the previous image and saves its image ID and a non-secret configuration summary in History. The run is still a failure and is marked **Rollback disabled**.
 
 After a check reports **Held**, **Update** opens a dialog that can only **Update without rollback**, with the keep option checked and locked.
 
@@ -258,6 +281,7 @@ Changing a setting brings up a bar with the number of unsaved changes, **Discard
 
 - **Schedule** — Pick **Every hour**, **Every few hours**, **Every day**, **Every week** with its days, or **Custom (cron)**. The line under it shows the next check and its cron expression, in the time zone Outpost runs in.
 - **Private registries** — Sign-ins for private images, added, edited, and removed on their own, apart from the save bar, as described in [Private Registries](/docs/getting-started/private-registries/#add-a-sign-in).
+- **Volume backup limit** — The largest total size, in MiB, of the volume snapshots taken for one update of a container with backup volumes, from 1 to 1,048,576 (1 TiB). Default `512`. A bigger update is skipped and the old container starts again; volume copies of a failed update over the limit aren't kept.
 - **Container runtime** — The Docker host and data directory. Outpost needs them before it can open its database, so they're set in Compose and change only after a restart.
 - **Backup** — **Export…** saves selected settings, registry sign-ins, notifications, and <Terminology title="A key your scripts send to call the API" to="/docs/reference/terminology#api-access">access-token</Terminology> hashes in a portable <Terminology title="A JSON backup you can carry to another Outpost" to="/docs/reference/terminology#backup-and-encryption">export file</Terminology>. **Import…** previews and applies one.
 - **Diagnostics** — The **Debug logging** switch, as described in [Debug Logging](#debug-logging).

@@ -1,5 +1,16 @@
 # outpost-app-server
 
+## 1.3.0 - 2026-12-16
+
+### UPDATED
+- Nova and Docusaurus preset to 0.65.0. The Docker image no longer ships test tooling such as `vitest` and `happy-dom`, and the documentation site shows a CookieGate privacy banner and a Your Privacy Choices button, loading analytics only after visitors allow them.
+
+### FIXED
+- Keep keyboard focus inside an open dialog, including the phone's More sheet and the access token and notification dialogs, so Tab and Shift+Tab no longer reach the page behind it. Confirmation dialogs focus the error when an action is refused, while Add registry and the Settings page focus the first invalid field when a save is refused. The import's Confirm it's you step now puts focus on Password, and selects it again after a wrong password or a passkey that wasn't used, without marking Password invalid for a passkey failure. Creating an access token moves focus to the Copy token button, each import step opens on Next or Import instead of Back, and while an import runs, the close button and Escape keep it going in the background. A refused import file says it isn't a valid Outpost export and names the first problem in plain words, such as a value over the 1 TiB limit, instead of the validator's raw output. After removing a registry sign-in, revoking an access token, or removing a notification destination, focus moves to its section heading, and closing a dialog whose opener button is disabled or gone falls back to the page heading. The Choose file button shows a focus ring and names its file input, and the phone's account button and each toast's close button now have names screen readers read out.
+
+### ADDED
+- Show database protection and backup volumes on the Containers page and in the update confirmation, and add a Volume backup limit setting of up to 1 TiB. Choose a container's backup volumes on the Containers page with Backup volumes, alongside the `io.cbnventures.outpost.backup-volumes` label: each mount is a checkbox, label paths are locked, and mounts that can't be backed up, such as host folders, say why, on the row too. The choice is kept by container name, included in exports, and replaced by an import. A chosen path the container no longer mounts stays listed so it can be cleared, and a label path the container doesn't mount is listed as one that can't be backed up. While a chosen path can't be backed up, the update confirmation lists only the volumes Outpost can copy, says in one sentence what to fix, and keeps Update off. Update all doesn't count those containers, and its confirmation names each one it will skip.
+
 ## 1.2.6 - 2026-12-12
 
 ### UPDATED

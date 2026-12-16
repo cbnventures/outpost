@@ -7,6 +7,7 @@ import type {
   Web_Api_Events_Close,
   Web_Api_Events_Handlers,
   Web_Api_Principal,
+  Web_Api_Settings,
 } from '../../web/api.d.ts';
 import type { Web_Backup_ExportSections } from '../../web/backup.d.ts';
 
@@ -112,6 +113,15 @@ export type Tests_Web_Api_Errors_TurnsErrorEnvelopesIntoFieldMessages_Plain = un
  * @since 1.2.4
  */
 export type Tests_Web_Api_GetCurrentPrincipal_ReadsTheSignedInPrincipalOrNobody_Principal = Web_Api_Principal | null;
+
+/**
+ * API - Requests - Accepts A Volume Backup Limit Of 1 TiB And Rejects A Larger One In Settings Replies.
+ *
+ * @since 1.3.0
+ */
+export type Tests_Web_Api_Requests_AcceptsAVolumeBackupLimitOf1TiBAndRejectsALargerOneInSettingsReplies_Runtime = Web_Api_Settings['runtime'];
+
+export type Tests_Web_Api_Requests_AcceptsAVolumeBackupLimitOf1TiBAndRejectsALargerOneInSettingsReplies_System = Web_Api_Settings['system'];
 
 /**
  * API - Requests - Leaves The Csrf Header Off When The Cookie Is Missing.

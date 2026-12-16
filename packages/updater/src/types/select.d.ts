@@ -1,8 +1,31 @@
 import type {
   Shared_ContainerSummary,
+  Shared_MonitorOnlyState,
   Shared_Options,
   Shared_Result,
 } from './shared.d.ts';
+
+/**
+ * Select - Database Images.
+ *
+ * @since 1.3.0
+ */
+export type Select_DatabaseImages = ReadonlySet<string>;
+
+/**
+ * Select - Is Database Image.
+ *
+ * @since 1.3.0
+ */
+export type Select_IsDatabaseImage_Image = string;
+
+export type Select_IsDatabaseImage_Returns = boolean;
+
+export type Select_IsDatabaseImage_Name = string;
+
+export type Select_IsDatabaseImage_LastSegment = string;
+
+export type Select_IsDatabaseImage_Repository = string;
 
 /**
  * Select - Is Outpost Image.
@@ -16,6 +39,19 @@ export type Select_IsOutpostImage_Returns = boolean;
 export type Select_IsOutpostImage_Name = string;
 
 export type Select_IsOutpostImage_LastSegment = string;
+
+/**
+ * Select - Resolve Monitor Only.
+ *
+ * @since 1.3.0
+ */
+export type Select_ResolveMonitorOnly_Image = string;
+
+export type Select_ResolveMonitorOnly_Labels = Record<string, string>;
+
+export type Select_ResolveMonitorOnly_Options = Pick<Shared_Options, 'labelMode' | 'monitorOnly'>;
+
+export type Select_ResolveMonitorOnly_Returns = Shared_MonitorOnlyState;
 
 /**
  * Select - Select Containers.

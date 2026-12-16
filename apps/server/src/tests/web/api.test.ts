@@ -11,6 +11,7 @@ import {
   connectEvents,
   downloadBackupExport,
   getCurrentPrincipal,
+  getSettings,
   getSetupStatus,
   issueFor,
   login,
@@ -37,6 +38,8 @@ import type {
   Tests_Web_Api_FireEvent_Returns,
   Tests_Web_Api_FireEvent_Source,
   Tests_Web_Api_GetCurrentPrincipal_ReadsTheSignedInPrincipalOrNobody_Principal,
+  Tests_Web_Api_Requests_AcceptsAVolumeBackupLimitOf1TiBAndRejectsALargerOneInSettingsReplies_Runtime,
+  Tests_Web_Api_Requests_AcceptsAVolumeBackupLimitOf1TiBAndRejectsALargerOneInSettingsReplies_System,
   Tests_Web_Api_Requests_LeavesTheCsrfHeaderOffWhenTheCookieIsMissing_Logout,
   Tests_Web_Api_Requests_SendsJsonWithTheCsrfTokenAndValidatesTheReply_Login,
   Tests_Web_Api_Requests_SendsJsonWithTheCsrfTokenAndValidatesTheReply_Logout,
@@ -228,6 +231,55 @@ describe('requests', () => {
     expect(loginRequest['init']['headers'].get('Content-Type')).toBe('application/json');
 
     expect(logoutRequest['init']['headers'].has('Content-Type')).toBe(false);
+
+    return;
+  });
+
+  it('accepts a volume backup limit of 1 TiB and rejects a larger one in settings replies', async () => {
+    vi.stubGlobal('document', {
+      cookie: '',
+    });
+
+    const runtime: Tests_Web_Api_Requests_AcceptsAVolumeBackupLimitOf1TiBAndRejectsALargerOneInSettingsReplies_Runtime = {
+      cleanup: true,
+      healthTimeoutSeconds: 900,
+      labelMode: 'opt-out',
+      monitorOnly: false,
+      runOnStart: false,
+      schedule: '0 0 4 * * *',
+      settleSeconds: 10,
+      stopTimeoutSeconds: 30,
+      volumeBackupMaxMib: 1048576,
+    };
+    const system: Tests_Web_Api_Requests_AcceptsAVolumeBackupLimitOf1TiBAndRejectsALargerOneInSettingsReplies_System = {
+      dataDirectory: '/config',
+      dockerHost: 'unix:///var/run/docker.sock',
+      timeZone: 'UTC',
+    };
+
+    respond([
+      {
+        body: {
+          runtime,
+          system,
+        },
+        status: 200,
+      },
+      {
+        body: {
+          runtime: {
+            ...runtime,
+            volumeBackupMaxMib: 1048577,
+          },
+          system,
+        },
+        status: 200,
+      },
+    ]);
+
+    expect((await getSettings())['runtime']['volumeBackupMaxMib']).toBe(1048576);
+
+    await expect(getSettings()).rejects.toThrow();
 
     return;
   });

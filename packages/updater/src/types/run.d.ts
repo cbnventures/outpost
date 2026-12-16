@@ -13,6 +13,7 @@ import type {
   Shared_Dependencies,
   Shared_Engine,
   Shared_ImageInspect,
+  Shared_MonitorOnlyState,
   Shared_Options,
   Shared_RejectedImage,
   Shared_Report,
@@ -83,7 +84,11 @@ export type Run_CheckContainer_LookupError = string | undefined;
 
 export type Run_CheckContainer_Lookup = RemoteDigest;
 
+export type Run_CheckContainer_MonitorOnlyState = Shared_MonitorOnlyState;
+
 export type Run_CheckContainer_MonitorOnly = boolean;
+
+export type Run_CheckContainer_MonitorOnlyNote = string;
 
 export type Run_CheckContainer_PulledImage = Shared_ImageInspect | undefined;
 

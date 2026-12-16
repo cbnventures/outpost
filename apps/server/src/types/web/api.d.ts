@@ -343,7 +343,25 @@ export type Web_Api_Overview = {
  *
  * @since 1.0.0
  */
+export type Web_Api_BackupVolumeMount = {
+  eligible: boolean;
+  path: string;
+  reason?: string | undefined;
+  selected: boolean;
+  source?: 'label' | 'setting' | undefined;
+  volumeName?: string | undefined;
+};
+
+export type Web_Api_BackupVolumes = {
+  container: string;
+  mounts: Web_Api_BackupVolumeMount[];
+  paths: string[];
+};
+
 export type Web_Api_Container = {
+  backupVolumeMounts?: Web_Api_BackupVolumeMount[] | undefined;
+  backupVolumes?: string[] | undefined;
+  databaseImage?: boolean | undefined;
   fullId: string;
   id: string;
   image: string;
@@ -354,6 +372,7 @@ export type Web_Api_Container = {
   lastStatus?: Web_Api_ResultStatus | null | undefined;
   managed: boolean;
   monitorOnly: boolean;
+  monitorOnlyReason?: 'database-default' | 'global' | 'label' | null | undefined;
   name: string;
   note: string;
   self: boolean;
@@ -374,6 +393,7 @@ export type Web_Api_RuntimeSettings = {
   schedule: string;
   settleSeconds: number;
   stopTimeoutSeconds: number;
+  volumeBackupMaxMib: number;
 };
 
 /**
@@ -1144,3 +1164,18 @@ export type Web_Api_UpdateSettings_Returns = Promise<Web_Api_Settings>;
  */
 export type Web_Api_UpdateToken_TokenId = string;
 export type Web_Api_UpdateToken_Returns = Promise<Web_Api_Token>;
+
+/**
+ * API - Backup Volumes.
+ *
+ * @since 1.3.0
+ */
+export type Web_Api_BackupVolumeMountSchema = Web_Api_Schema<Web_Api_BackupVolumeMount>;
+
+export type Web_Api_BackupVolumesResponseSchema = Web_Api_Schema<Web_Api_BackupVolumes>;
+
+export type Web_Api_UpdateBackupVolumes_Name = string;
+
+export type Web_Api_UpdateBackupVolumes_Paths = string[];
+
+export type Web_Api_UpdateBackupVolumes_Returns = Promise<Web_Api_BackupVolumes>;

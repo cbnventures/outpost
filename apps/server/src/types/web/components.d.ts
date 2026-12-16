@@ -95,9 +95,21 @@ export type Web_Components_Button_Props = {
   children: ReactNode;
   disabled?: boolean;
   icon?: Web_Components_Icon_Name;
+  initialFocus?: boolean;
   onClick?: () => void;
   type?: 'button' | 'submit';
   variant?: Web_Components_Button_Variant;
+};
+
+/**
+ * Components.
+ *
+ * @since 1.3.0
+ */
+export type Web_Components_BackupVolumesDialog_Props = {
+  container: Web_Api_Container;
+  onCancel: () => void;
+  onSave: (paths: string[]) => Promise<void>;
 };
 
 /**
@@ -112,6 +124,7 @@ export type Web_Components_ConfirmDialog_Props = {
   children?: ReactNode;
   confirmDisabled?: boolean;
   confirmLabel: string;
+  describedBy?: string[];
   error: string;
   message: string;
   onCancel: () => void;
@@ -287,6 +300,7 @@ export type Web_Components_ContainersView_Props = {
   containers: Web_Api_Container[] | null;
   error: unknown;
   onRefresh: () => Promise<void>;
+  onSaveBackupVolumes?: ((name: string, paths: string[]) => Promise<void>) | undefined;
   onStartCheck: Web_Components_StartCheck;
   onStartUpdate: Web_Components_StartUpdate;
   overview: Web_Api_Overview | null;
@@ -308,8 +322,21 @@ export type Web_Components_ContainerCell_Props = {
  */
 export type Web_Components_UpdateConfirmationDialog_Props = {
   container: Web_Api_Container;
+  hasBackupVolumesButton?: boolean;
   onCancel: () => void;
   onConfirm: (rollback: boolean) => void;
+};
+
+/**
+ * Components.
+ *
+ * @since 1.3.0
+ */
+export type Web_Components_UpdateAllConfirmDialog_Props = {
+  containers: Web_Api_Container[] | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+  open: boolean;
 };
 
 /**
@@ -355,6 +382,17 @@ export type Web_Components_SettingsView_Props = {
   onImported: () => Promise<void>;
   onSave: (input: Web_Api_UpdateSettingsInput) => Promise<Web_Api_Settings>;
   settings: Web_Api_Settings | null;
+};
+
+/**
+ * Components.
+ *
+ * @since 1.3.0
+ */
+export type Web_Components_VolumeBackupLimitRow_Props = {
+  issue: string;
+  onChange: (value: number) => void;
+  value: number;
 };
 
 /**

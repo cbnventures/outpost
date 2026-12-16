@@ -11,61 +11,6 @@ import type {
 } from '../shared.d.ts';
 
 /**
- * Run.
- *
- * @since 0.0.1
- */
-export type Tests_Run_Options = Shared_Options;
-
-export type Tests_Run_InspectContainer = Shared_Engine['inspectContainer'];
-
-export type Tests_Run_InspectImage = Shared_Engine['inspectImage'];
-
-export type Tests_Run_FetchFunction = Shared_Dependencies['fetchFunction'];
-
-export type Tests_Run_Sleep = Shared_Dependencies['sleep'];
-
-export type Tests_Run_UpdateSelf = Shared_Dependencies_UpdateSelf;
-
-export type Tests_Run_FakeEngine = { [Key in keyof Shared_Engine]: Mock<Shared_Engine[Key]> };
-
-export type Tests_Run_FakeDependencies_Engine = Tests_Run_FakeEngine;
-
-export type Tests_Run_FakeDependencies_FetchFunction = Mock<Shared_Dependencies['fetchFunction']>;
-
-export type Tests_Run_FakeDependencies_Sleep = Mock<Shared_Dependencies['sleep']>;
-
-export type Tests_Run_FakeDependencies_Now = Shared_Dependencies['now'];
-
-export type Tests_Run_FakeDependencies_FindCredentials = Mock<Shared_Dependencies['findCredentials']>;
-
-export type Tests_Run_FakeDependencies_FindRejectedImage = Mock<Shared_Dependencies['findRejectedImage']>;
-
-export type Tests_Run_FakeDependencies_RememberRejectedImage = Mock<Shared_Dependencies['rememberRejectedImage']>;
-
-export type Tests_Run_FakeDependencies_ForgetRejectedImage = Mock<Shared_Dependencies['forgetRejectedImage']>;
-
-export type Tests_Run_FakeDependencies_FindImageConfig = Mock<NonNullable<Shared_Dependencies['findImageConfig']>>;
-
-export type Tests_Run_FakeDependencies_RememberImageConfig = Mock<NonNullable<Shared_Dependencies['rememberImageConfig']>>;
-
-export type Tests_Run_FakeDependencies_PruneImageConfigs = Mock<NonNullable<Shared_Dependencies['pruneImageConfigs']>>;
-
-export type Tests_Run_FakeDependencies = {
-  engine: Tests_Run_FakeDependencies_Engine;
-  fetchFunction: Tests_Run_FakeDependencies_FetchFunction;
-  sleep: Tests_Run_FakeDependencies_Sleep;
-  now: Tests_Run_FakeDependencies_Now;
-  findCredentials: Tests_Run_FakeDependencies_FindCredentials;
-  findRejectedImage: Tests_Run_FakeDependencies_FindRejectedImage;
-  rememberRejectedImage: Tests_Run_FakeDependencies_RememberRejectedImage;
-  forgetRejectedImage: Tests_Run_FakeDependencies_ForgetRejectedImage;
-  findImageConfig: Tests_Run_FakeDependencies_FindImageConfig;
-  rememberImageConfig: Tests_Run_FakeDependencies_RememberImageConfig;
-  pruneImageConfigs: Tests_Run_FakeDependencies_PruneImageConfigs;
-};
-
-/**
  * Run - Create Dependencies.
  *
  * @since 0.0.1
@@ -138,28 +83,6 @@ export type Tests_Run_CreateDependencies_NewInspectCount = number;
 export type Tests_Run_CreateDependencies_IsCreated = boolean;
 
 /**
- * Run - Run Update Cycle - Uses Cached Image Defaults.
- *
- * @since 1.1.0
- */
-export type Tests_Run_RunUpdateCycle_UsesCachedImageDefaults_Dependencies = Tests_Run_FakeDependencies;
-
-export type Tests_Run_RunUpdateCycle_UsesCachedImageDefaults_Report = Shared_Report;
-
-export type Tests_Run_RunUpdateCycle_UsesCachedImageDefaults_CreateCall = Parameters<Shared_Engine['createContainer']> | undefined;
-
-export type Tests_Run_RunUpdateCycle_UsesCachedImageDefaults_CreateBody = Record<string, unknown>;
-
-/**
- * Run - Run Update Cycle - Reports Missing Image Metadata.
- *
- * @since 1.1.0
- */
-export type Tests_Run_RunUpdateCycle_ReportsMissingImageMetadata_Dependencies = Tests_Run_FakeDependencies;
-
-export type Tests_Run_RunUpdateCycle_ReportsMissingImageMetadata_Report = Shared_Report;
-
-/**
  * Run - Create Self Dependencies.
  *
  * @since 1.0.0
@@ -173,6 +96,70 @@ export type Tests_Run_CreateSelfDependencies_Returns = Tests_Run_FakeDependencie
 };
 
 export type Tests_Run_CreateSelfDependencies_Clock = number;
+
+/**
+ * Run.
+ *
+ * @since 0.0.1
+ */
+export type Tests_Run_Options = Shared_Options;
+
+export type Tests_Run_InspectContainer = Shared_Engine['inspectContainer'];
+
+export type Tests_Run_InspectImage = Shared_Engine['inspectImage'];
+
+export type Tests_Run_FetchFunction = Shared_Dependencies['fetchFunction'];
+
+export type Tests_Run_Sleep = Shared_Dependencies['sleep'];
+
+export type Tests_Run_UpdateSelf = Shared_Dependencies_UpdateSelf;
+
+export type Tests_Run_FakeEngine = { [Key in keyof Shared_Engine]: Mock<NonNullable<Shared_Engine[Key]>> };
+
+export type Tests_Run_FakeDependencies_Engine = Tests_Run_FakeEngine;
+
+export type Tests_Run_FakeDependencies_FetchFunction = Mock<Shared_Dependencies['fetchFunction']>;
+
+export type Tests_Run_FakeDependencies_Sleep = Mock<Shared_Dependencies['sleep']>;
+
+export type Tests_Run_FakeDependencies_Now = Shared_Dependencies['now'];
+
+export type Tests_Run_FakeDependencies_FindCredentials = Mock<Shared_Dependencies['findCredentials']>;
+
+export type Tests_Run_FakeDependencies_FindRejectedImage = Mock<Shared_Dependencies['findRejectedImage']>;
+
+export type Tests_Run_FakeDependencies_RememberRejectedImage = Mock<Shared_Dependencies['rememberRejectedImage']>;
+
+export type Tests_Run_FakeDependencies_ForgetRejectedImage = Mock<Shared_Dependencies['forgetRejectedImage']>;
+
+export type Tests_Run_FakeDependencies_FindImageConfig = Mock<NonNullable<Shared_Dependencies['findImageConfig']>>;
+
+export type Tests_Run_FakeDependencies_RememberImageConfig = Mock<NonNullable<Shared_Dependencies['rememberImageConfig']>>;
+
+export type Tests_Run_FakeDependencies_PruneImageConfigs = Mock<NonNullable<Shared_Dependencies['pruneImageConfigs']>>;
+
+export type Tests_Run_FakeDependencies = {
+  engine: Tests_Run_FakeDependencies_Engine;
+  fetchFunction: Tests_Run_FakeDependencies_FetchFunction;
+  sleep: Tests_Run_FakeDependencies_Sleep;
+  now: Tests_Run_FakeDependencies_Now;
+  findCredentials: Tests_Run_FakeDependencies_FindCredentials;
+  findRejectedImage: Tests_Run_FakeDependencies_FindRejectedImage;
+  rememberRejectedImage: Tests_Run_FakeDependencies_RememberRejectedImage;
+  forgetRejectedImage: Tests_Run_FakeDependencies_ForgetRejectedImage;
+  findImageConfig: Tests_Run_FakeDependencies_FindImageConfig;
+  rememberImageConfig: Tests_Run_FakeDependencies_RememberImageConfig;
+  pruneImageConfigs: Tests_Run_FakeDependencies_PruneImageConfigs;
+};
+
+/**
+ * Run - Run Update Cycle - Bypasses A Rolled Back Image Only Without Rollback.
+ *
+ * @since 1.0.3
+ */
+export type Tests_Run_RunUpdateCycle_BypassesARolledBackImageOnlyWithoutRollback_Dependencies = Tests_Run_FakeDependencies;
+
+export type Tests_Run_RunUpdateCycle_BypassesARolledBackImageOnlyWithoutRollback_Report = Shared_Report;
 
 /**
  * Run - Run Update Cycle - Checks Pulled Images On The Containerd Image Store.
@@ -205,6 +192,15 @@ export type Tests_Run_RunUpdateCycle_ChecksWithoutPullingOrRecreating_Dependenci
 export type Tests_Run_RunUpdateCycle_ChecksWithoutPullingOrRecreating_Report = Shared_Report;
 
 /**
+ * Run - Run Update Cycle - Hands Outpost Named Like A Built In Object Property To Update Self.
+ *
+ * @since 1.3.0
+ */
+export type Tests_Run_RunUpdateCycle_HandsOutpostNamedLikeABuiltInObjectPropertyToUpdateSelf_Dependencies = Tests_Run_CreateSelfDependencies_Returns;
+
+export type Tests_Run_RunUpdateCycle_HandsOutpostNamedLikeABuiltInObjectPropertyToUpdateSelf_Report = Shared_Report;
+
+/**
  * Run - Run Update Cycle - Hands Outpost To Update Self After The Other Containers.
  *
  * @since 1.0.0
@@ -232,6 +228,24 @@ export type Tests_Run_RunUpdateCycle_KeepsAnUnhealthyReplacementWhenTheOldContai
 export type Tests_Run_RunUpdateCycle_KeepsAnUnhealthyReplacementWhenTheOldContainerWasUnhealthy_Report = Shared_Report;
 
 /**
+ * Run - Run Update Cycle - Keeps An Unhealthy Replacement Without Rollback.
+ *
+ * @since 1.1.0
+ */
+export type Tests_Run_RunUpdateCycle_KeepsAnUnhealthyReplacementWithoutRollback_Dependencies = Tests_Run_FakeDependencies;
+
+export type Tests_Run_RunUpdateCycle_KeepsAnUnhealthyReplacementWithoutRollback_Report = Shared_Report;
+
+/**
+ * Run - Run Update Cycle - Keeps A Replacement Whose Healthcheck Answers After The Timeout.
+ *
+ * @since 1.0.4
+ */
+export type Tests_Run_RunUpdateCycle_KeepsAReplacementWhoseHealthcheckAnswersAfterTheTimeout_Dependencies = Tests_Run_FakeDependencies;
+
+export type Tests_Run_RunUpdateCycle_KeepsAReplacementWhoseHealthcheckAnswersAfterTheTimeout_Report = Shared_Report;
+
+/**
  * Run - Run Update Cycle - Keeps Checking Pulled Images That The Registry Turns Away.
  *
  * @since 1.0.0
@@ -248,13 +262,26 @@ export type Tests_Run_RunUpdateCycle_KeepsCheckingPulledImagesThatTheRegistryTur
 export type Tests_Run_RunUpdateCycle_LooksUpEachRegistrySignInOncePerCycle_Dependencies = Tests_Run_CreateSelfDependencies_Returns;
 
 /**
- * Run - Run Update Cycle - Keeps A Replacement Whose Healthcheck Answers After The Timeout.
+ * Run - Run Update Cycle - Protects Known Database Images In Opt Out Mode Until Opted In.
  *
- * @since 1.0.4
+ * @since 1.3.0
  */
-export type Tests_Run_RunUpdateCycle_KeepsAReplacementWhoseHealthcheckAnswersAfterTheTimeout_Dependencies = Tests_Run_FakeDependencies;
+export type Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_Dependencies = Tests_Run_FakeDependencies;
 
-export type Tests_Run_RunUpdateCycle_KeepsAReplacementWhoseHealthcheckAnswersAfterTheTimeout_Report = Shared_Report;
+export type Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_Report = Shared_Report;
+
+export type Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_OptedInDependencies = Tests_Run_FakeDependencies;
+
+export type Tests_Run_RunUpdateCycle_ProtectsKnownDatabaseImagesInOptOutModeUntilOptedIn_OptedInReport = Shared_Report;
+
+/**
+ * Run - Run Update Cycle - Refuses Disabled Rollback For Outpost.
+ *
+ * @since 1.1.0
+ */
+export type Tests_Run_RunUpdateCycle_RefusesDisabledRollbackForOutpost_Dependencies = Tests_Run_CreateSelfDependencies_Returns;
+
+export type Tests_Run_RunUpdateCycle_RefusesDisabledRollbackForOutpost_Report = Shared_Report;
 
 /**
  * Run - Run Update Cycle - Remembers An Image That Rolls Back.
@@ -266,31 +293,31 @@ export type Tests_Run_RunUpdateCycle_RemembersAnImageThatRollsBack_Dependencies 
 export type Tests_Run_RunUpdateCycle_RemembersAnImageThatRollsBack_Report = Shared_Report;
 
 /**
- * Run - Run Update Cycle - Bypasses A Rolled Back Image Only Without Rollback.
+ * Run - Run Update Cycle - Reports A Cycle Failure And Notifies.
  *
- * @since 1.0.3
+ * @since 1.0.0
  */
-export type Tests_Run_RunUpdateCycle_BypassesARolledBackImageOnlyWithoutRollback_Dependencies = Tests_Run_FakeDependencies;
+export type Tests_Run_RunUpdateCycle_ReportsACycleFailure_Dependencies = Tests_Run_FakeDependencies;
 
-export type Tests_Run_RunUpdateCycle_BypassesARolledBackImageOnlyWithoutRollback_Report = Shared_Report;
+export type Tests_Run_RunUpdateCycle_ReportsACycleFailure_Report = Shared_Report;
 
 /**
- * Run - Run Update Cycle - Keeps An Unhealthy Replacement Without Rollback.
+ * Run - Run Update Cycle - Reports Missing Image Metadata.
  *
  * @since 1.1.0
  */
-export type Tests_Run_RunUpdateCycle_KeepsAnUnhealthyReplacementWithoutRollback_Dependencies = Tests_Run_FakeDependencies;
+export type Tests_Run_RunUpdateCycle_ReportsMissingImageMetadata_Dependencies = Tests_Run_FakeDependencies;
 
-export type Tests_Run_RunUpdateCycle_KeepsAnUnhealthyReplacementWithoutRollback_Report = Shared_Report;
+export type Tests_Run_RunUpdateCycle_ReportsMissingImageMetadata_Report = Shared_Report;
 
 /**
- * Run - Run Update Cycle - Refuses Disabled Rollback For Outpost.
+ * Run - Run Update Cycle - Reports Updated When Cleanup Fails.
  *
- * @since 1.1.0
+ * @since 1.0.0
  */
-export type Tests_Run_RunUpdateCycle_RefusesDisabledRollbackForOutpost_Dependencies = Tests_Run_CreateSelfDependencies_Returns;
+export type Tests_Run_RunUpdateCycle_ReportsUpdatedWhenCleanupFails_Dependencies = Tests_Run_FakeDependencies;
 
-export type Tests_Run_RunUpdateCycle_RefusesDisabledRollbackForOutpost_Report = Shared_Report;
+export type Tests_Run_RunUpdateCycle_ReportsUpdatedWhenCleanupFails_Report = Shared_Report;
 
 /**
  * Run - Run Update Cycle - Rolls Back An Unhealthy Replacement Of A Healthy Container.
@@ -327,24 +354,6 @@ export type Tests_Run_RunUpdateCycle_RollsBackWhenTheNewContainerStops_Report = 
 export type Tests_Run_RunUpdateCycle_RollsBackWhenTheReplacementRestarts_Dependencies = Tests_Run_FakeDependencies;
 
 export type Tests_Run_RunUpdateCycle_RollsBackWhenTheReplacementRestarts_Report = Shared_Report;
-
-/**
- * Run - Run Update Cycle - Reports A Cycle Failure And Notifies.
- *
- * @since 1.0.0
- */
-export type Tests_Run_RunUpdateCycle_ReportsACycleFailure_Dependencies = Tests_Run_FakeDependencies;
-
-export type Tests_Run_RunUpdateCycle_ReportsACycleFailure_Report = Shared_Report;
-
-/**
- * Run - Run Update Cycle - Reports Updated When Cleanup Fails.
- *
- * @since 1.0.0
- */
-export type Tests_Run_RunUpdateCycle_ReportsUpdatedWhenCleanupFails_Dependencies = Tests_Run_FakeDependencies;
-
-export type Tests_Run_RunUpdateCycle_ReportsUpdatedWhenCleanupFails_Report = Shared_Report;
 
 /**
  * Run - Run Update Cycle - Skips An Image That Was Rolled Back.
@@ -407,3 +416,16 @@ export type Tests_Run_RunUpdateCycle_SkipsPullingWhenTheDigestMatches_Report = S
 export type Tests_Run_RunUpdateCycle_UpdatesAndCleansUpWhenANewImageExists_Dependencies = Tests_Run_FakeDependencies;
 
 export type Tests_Run_RunUpdateCycle_UpdatesAndCleansUpWhenANewImageExists_Report = Shared_Report;
+
+/**
+ * Run - Run Update Cycle - Uses Cached Image Defaults.
+ *
+ * @since 1.1.0
+ */
+export type Tests_Run_RunUpdateCycle_UsesCachedImageDefaults_Dependencies = Tests_Run_FakeDependencies;
+
+export type Tests_Run_RunUpdateCycle_UsesCachedImageDefaults_Report = Shared_Report;
+
+export type Tests_Run_RunUpdateCycle_UsesCachedImageDefaults_CreateCall = Parameters<Shared_Engine['createContainer']> | undefined;
+
+export type Tests_Run_RunUpdateCycle_UsesCachedImageDefaults_CreateBody = Record<string, unknown>;

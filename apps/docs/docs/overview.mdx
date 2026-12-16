@@ -1,7 +1,7 @@
 ---
 id: overview
 title: Overview
-description: Keep Docker containers on their latest images with Outpost, a self-hosted Watchtower replacement that rolls back automatically when an update breaks.
+description: Keep Docker containers on their latest images with Outpost, a self-hosted Watchtower replacement that rolls back the container and image automatically when an update breaks.
 sidebar_position: 1
 keywords:
   - outpost
@@ -17,7 +17,7 @@ tags:
 
 import { Terminology } from '@cbnventures/docusaurus-preset-nova/blocks';
 
-Keep every container on your Docker host current, and get the previous container back automatically when an update breaks.
+Keep every container on your Docker host current, and get the previous container and image back automatically when an update breaks.
 
 ## What Is This?
 
@@ -35,7 +35,8 @@ If the new container stops or reports unhealthy, Outpost puts the old one back. 
 
 ## Key Capabilities
 
-- **Automatic rollback** — A replacement that stops, turns unhealthy, or never settles is removed and the previous container is started again.
+- **Automatic container rollback** — A replacement that stops, turns unhealthy, or never settles is removed and the previous container and image are started again. Docker volumes chosen with **Backup volumes** on the Containers page or `io.cbnventures.outpost.backup-volumes` are also snapshotted and restored exactly.
+- **Database protection** — In opt-out mode, known database and stateful images default to <Terminology title="Tells you about updates but never applies them" to="/docs/reference/terminology#container-selection">monitor-only</Terminology> until you opt them in explicitly.
 - **Safe recreation** — Environment, labels, ports, restart policy, volumes, and networks are kept, while defaults from the old image are dropped so the new image's defaults apply.
 - **Digest-first checks** — Outpost compares the registry's digest with the running image before pulling.
 - **Label control** — Update everything unless labeled off, or only what is labeled on, and mark single containers as <Terminology title="Tells you about updates but never applies them" to="/docs/reference/terminology#container-selection">monitor-only</Terminology>.

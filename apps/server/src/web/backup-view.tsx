@@ -13,12 +13,20 @@ import {
 } from '@/web/api.ts';
 import { BackupExportDialog } from '@/web/backup-export-dialog.tsx';
 import { BackupFileSource } from '@/web/backup-file-source.tsx';
-import { parseBackupDocument } from '@/web/backup-format.ts';
+import {
+  describeBackupVolumeSelections,
+  importFileErrorMessage,
+  parseBackupDocument,
+} from '@/web/backup-format.ts';
 import { BackupImportProgress } from '@/web/backup-import-progress.tsx';
 import { BackupImportWizardShell } from '@/web/backup-import-wizard-shell.tsx';
 import { BackupReviewList } from '@/web/backup-review-list.tsx';
 import { BackupSection } from '@/web/backup-section.tsx';
 import { BackupSettingsCompare } from '@/web/backup-settings-compare.tsx';
+import {
+  importWizardChrome,
+  importWizardPosition,
+} from '@/web/backup-wizard-steps.ts';
 import { ConfirmIdentityStep } from '@/web/confirm-identity-step.tsx';
 import { describeSchedule } from '@/web/schedule.ts';
 import { showToast } from '@/web/toast.ts';
@@ -31,6 +39,7 @@ import type {
   Web_BackupView_BackupView_ApplyImport_Returns,
   Web_BackupView_BackupView_Back,
   Web_BackupView_BackupView_Back_Returns,
+  Web_BackupView_BackupView_BackupVolumesText,
   Web_BackupView_BackupView_Busy,
   Web_BackupView_BackupView_BusyState,
   Web_BackupView_BackupView_ChooseFile,
@@ -38,7 +47,6 @@ import type {
   Web_BackupView_BackupView_ChooseFile_File,
   Web_BackupView_BackupView_ChooseFile_Input,
   Web_BackupView_BackupView_ChooseFile_InputFiles,
-  Web_BackupView_BackupView_ChooseFile_Message,
   Web_BackupView_BackupView_ChooseFile_Returns,
   Web_BackupView_BackupView_ChooseFile_Value,
   Web_BackupView_BackupView_ClearImport,
@@ -101,6 +109,8 @@ import type {
   Web_BackupView_BackupView_StepState,
   Web_BackupView_BackupView_TimeZone,
   Web_BackupView_BackupView_Title,
+  Web_BackupView_BackupView_WizardChrome,
+  Web_BackupView_BackupView_WizardPosition,
   Web_BackupView_BackupView_WizardSteps,
   Web_BackupView_BaseWizardSteps,
   Web_BackupView_CountPhrase_Count,
@@ -134,7 +144,7 @@ import type {
  */
 const exportOptions: Web_BackupView_ExportOptions = [
   {
-    description: 'Schedule, update rules, cleanup, selection, and timing.',
+    description: 'Schedule, update rules, cleanup, selection, timing, volume backup limit, and Backup volumes choices.',
     id: 'settings',
     label: 'Settings',
   },
@@ -212,6 +222,7 @@ const settingLabels: Web_BackupView_SettingLabels = {
   schedule: 'Schedule',
   settleSeconds: 'Settle time',
   stopTimeoutSeconds: 'Stop timeout',
+  volumeBackupMaxMib: 'Volume backup limit',
 };
 
 /**
@@ -231,6 +242,7 @@ const settingKeys: Web_BackupView_SettingKeys = [
   'stopTimeoutSeconds',
   'healthTimeoutSeconds',
   'settleSeconds',
+  'volumeBackupMaxMib',
 ];
 
 /**
@@ -258,6 +270,10 @@ const formatSetting = (key: Web_BackupView_FormatSetting_Key, value: Web_BackupV
 
   if (key === 'labelMode') {
     return (value === 'opt-in') ? 'Opt in' : 'Opt out';
+  }
+
+  if (key === 'volumeBackupMaxMib' && typeof value === 'number') {
+    return `${value.toLocaleString('en-US')} MiB`;
   }
 
   return `${String(value)} seconds`;
@@ -377,6 +393,20 @@ export const BackupView = (props: Web_BackupView_BackupView_Props): Web_BackupVi
         hereValue: formatSetting(key, currentSettings[key], timeZone),
         id: key,
         label: settingLabels[key],
+      });
+    }
+
+    // Exports from releases without the Backup volumes setting don't have it, and importing them leaves the current choices alone.
+    if (documentSettings['backupVolumes'] !== undefined) {
+      const fileBackupVolumes: Web_BackupView_BackupView_BackupVolumesText = describeBackupVolumeSelections(documentSettings['backupVolumes']);
+      const hereBackupVolumes: Web_BackupView_BackupView_BackupVolumesText = (preview !== null && preview['backupVolumes'] !== undefined) ? describeBackupVolumeSelections(preview['backupVolumes']) : 'Your current choices on the Containers page';
+
+      settingRows.push({
+        changed: fileBackupVolumes !== hereBackupVolumes,
+        fileValue: `${fileBackupVolumes} (replaces all current choices)`,
+        hereValue: hereBackupVolumes,
+        id: 'backupVolumes',
+        label: 'Backup volumes (Containers page)',
       });
     }
   }
@@ -590,14 +620,19 @@ export const BackupView = (props: Web_BackupView_BackupView_Props): Web_BackupVi
       return;
     }
 
+    if (file.size > 10 * 1024 * 1024) {
+      setFilename('');
+      setDocument(null);
+      setPreview(null);
+      setError('Choose an export file smaller than 10 MB.');
+
+      return;
+    }
+
     setBusy(true);
     setError('');
 
     try {
-      if (file.size > 10 * 1024 * 1024) {
-        throw new Error('Choose an export file smaller than 10 MB.');
-      }
-
       const value: Web_BackupView_BackupView_ChooseFile_Value = JSON.parse(await file.text());
       const nextDocument: Web_Backup_Document = parseBackupDocument(value);
       const nextPreview: Web_Backup_ImportPreview = await previewBackupImport(nextDocument);
@@ -606,18 +641,10 @@ export const BackupView = (props: Web_BackupView_BackupView_Props): Web_BackupVi
       setDocument(nextDocument);
       setPreview(nextPreview);
     } catch (caughtError) {
-      let message: Web_BackupView_BackupView_ChooseFile_Message = 'That file is not a valid Outpost export.';
-
-      if (caughtError instanceof SyntaxError) {
-        message = 'That file is not valid JSON.';
-      } else if (caughtError instanceof Error) {
-        message = caughtError.message;
-      }
-
       setFilename('');
       setDocument(null);
       setPreview(null);
-      setError(message);
+      setError(importFileErrorMessage(caughtError));
     } finally {
       setBusy(false);
     }
@@ -849,6 +876,8 @@ export const BackupView = (props: Web_BackupView_BackupView_Props): Web_BackupVi
   }
 
   const settingsImportable: Web_BackupView_BackupView_SettingsImportable = preview !== null && preview['sections'].some((section) => section['willImport']);
+  const wizardPosition: Web_BackupView_BackupView_WizardPosition = importWizardPosition(step, (progressJob === null) ? undefined : progressJob['status']);
+  const wizardChrome: Web_BackupView_BackupView_WizardChrome = importWizardChrome(step, (progressJob === null) ? undefined : progressJob['status'], busy);
 
   return (
     <>
@@ -888,9 +917,10 @@ export const BackupView = (props: Web_BackupView_BackupView_Props): Web_BackupVi
       />
       <BackupImportWizardShell
         backDisabled={step === 'source'}
-        busy={busy}
-        currentStep={(step === 'confirm') ? 'review' : step}
-        description={(step === 'importing') ? 'You can close this dialog without stopping the import.' : 'Bring settings into this Outpost.'}
+        busy={wizardChrome['busy']}
+        currentStep={wizardPosition['currentStep']}
+        description={wizardChrome['description']}
+        focusKey={wizardPosition['focusKey']}
         hideNavigation={step === 'confirm' || step === 'importing'}
         nextDisabled={(
           (

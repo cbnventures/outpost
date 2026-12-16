@@ -2,6 +2,7 @@ import type {
   Dispatch,
   FormEvent,
   ReactElement,
+  RefObject,
   SetStateAction,
 } from 'react';
 
@@ -30,6 +31,8 @@ export type Web_SettingsView_SettingsView_SetBusy = Dispatch<SetStateAction<bool
 export type Web_SettingsView_SettingsView_SaveErrorState = [unknown, Dispatch<SetStateAction<unknown>>];
 export type Web_SettingsView_SettingsView_SaveError = unknown;
 export type Web_SettingsView_SettingsView_SetSaveError = Dispatch<SetStateAction<unknown>>;
+export type Web_SettingsView_SettingsView_FormRef = RefObject<HTMLFormElement | null>;
+export type Web_SettingsView_SettingsView_InvalidField = HTMLElement | null;
 export type Web_SettingsView_SettingsView_ConfigurationRevisionState = [number, Dispatch<SetStateAction<number>>];
 export type Web_SettingsView_SettingsView_ConfigurationRevision = number;
 export type Web_SettingsView_SettingsView_SetConfigurationRevision = Dispatch<SetStateAction<number>>;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { volumeBackupMaxMibSchema } from '@/web/limits.ts';
 import {
   createPasskey,
   getPasskey,
@@ -25,6 +26,8 @@ import type {
   Web_Api_BackupGrantSchema,
   Web_Api_BackupImportPreviewSchema,
   Web_Api_BackupImportResultSchema,
+  Web_Api_BackupVolumeMountSchema,
+  Web_Api_BackupVolumesResponseSchema,
   Web_Api_BuildRequest_CsrfToken,
   Web_Api_BuildRequest_Method,
   Web_Api_BuildRequest_Returns,
@@ -160,6 +163,9 @@ import type {
   Web_Api_TestNotification_Returns,
   Web_Api_TokenSchema,
   Web_Api_TotpSetupSchema,
+  Web_Api_UpdateBackupVolumes_Name,
+  Web_Api_UpdateBackupVolumes_Paths,
+  Web_Api_UpdateBackupVolumes_Returns,
   Web_Api_UpdateDiagnostics_Returns,
   Web_Api_UpdateNotification_NotificationId,
   Web_Api_UpdateNotification_Returns,
@@ -475,6 +481,7 @@ const backupImportSummarySchema = z.object({
  */
 const backupImportPreviewSchema: Web_Api_BackupImportPreviewSchema = z.object({
   appVersion: z.string(),
+  backupVolumes: z.record(z.string(), z.array(z.string())).optional(),
   exportedAt: z.string(),
   sections: z.array(z.object({
     file: z.string(),
@@ -696,6 +703,40 @@ const overviewSchema: Web_Api_OverviewSchema = z.object({
 });
 
 /**
+ * API - Backup Volume Mount Schema.
+ *
+ * Reads one mount of a container for the Backup volumes setting: whether it
+ * can be backed up, why not, and whether the label or the setting chose it.
+ *
+ * @since 1.3.0
+ */
+const backupVolumeMountSchema: Web_Api_BackupVolumeMountSchema = z.object({
+  eligible: z.boolean(),
+  path: z.string(),
+  reason: z.string().optional(),
+  selected: z.boolean(),
+  source: z.enum([
+    'label',
+    'setting',
+  ]).optional(),
+  volumeName: z.string().optional(),
+});
+
+/**
+ * API - Backup Volumes Response Schema.
+ *
+ * Reads one container's Backup volumes setting with its mounts, as the
+ * backup volumes route returns it after a read or a save.
+ *
+ * @since 1.3.0
+ */
+const backupVolumesResponseSchema: Web_Api_BackupVolumesResponseSchema = z.object({
+  container: z.string(),
+  mounts: z.array(backupVolumeMountSchema),
+  paths: z.array(z.string()),
+});
+
+/**
  * API - Container Schema.
  *
  * Stores this module-level value in one named location.
@@ -717,6 +758,14 @@ const containerSchema: Web_Api_ContainerSchema = z.object({
   lastStatus: resultStatusSchema.nullish(),
   managed: z.boolean(),
   monitorOnly: z.boolean(),
+  monitorOnlyReason: z.enum([
+    'database-default',
+    'global',
+    'label',
+  ]).nullish(),
+  databaseImage: z.boolean().optional(),
+  backupVolumes: z.array(z.string()).optional(),
+  backupVolumeMounts: z.array(backupVolumeMountSchema).optional(),
   name: z.string(),
   note: z.string(),
   self: z.boolean(),
@@ -755,6 +804,7 @@ const runtimeSettingsSchema: Web_Api_RuntimeSettingsSchema = z.object({
   schedule: z.string(),
   settleSeconds: z.number(),
   stopTimeoutSeconds: z.number(),
+  volumeBackupMaxMib: volumeBackupMaxMibSchema,
 });
 
 /**
@@ -1508,6 +1558,28 @@ export const getContainers = async (): Web_Api_GetContainers_Returns => {
 
   return response['items'];
 };
+
+/**
+ * API - Update Backup Volumes.
+ *
+ * Saves the paths chosen for one container in its Backup volumes setting.
+ * The server checks each path against the container's mounts.
+ *
+ * @param {Web_Api_UpdateBackupVolumes_Name}  name  - Name.
+ * @param {Web_Api_UpdateBackupVolumes_Paths} paths - Paths.
+ *
+ * @returns {Web_Api_UpdateBackupVolumes_Returns}
+ *
+ * @since 1.3.0
+ */
+export const updateBackupVolumes = async (name: Web_Api_UpdateBackupVolumes_Name, paths: Web_Api_UpdateBackupVolumes_Paths): Web_Api_UpdateBackupVolumes_Returns => requestJSON(
+  `/api/v1/containers/${encodeURIComponent(name)}/backup-volumes`,
+  backupVolumesResponseSchema,
+  {
+    body: { paths },
+    method: 'PUT',
+  },
+);
 
 /**
  * API - Get History.

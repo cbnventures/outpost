@@ -1,6 +1,7 @@
 import type {
   Dispatch,
   ReactElement,
+  RefObject,
   SetStateAction,
 } from 'react';
 
@@ -81,6 +82,8 @@ export type Web_NotificationsView_NotificationsView_SetBusy = Dispatch<SetStateA
 export type Web_NotificationsView_NotificationsView_ErrorState = [string, Dispatch<SetStateAction<string>>];
 export type Web_NotificationsView_NotificationsView_Error = string;
 export type Web_NotificationsView_NotificationsView_SetError = Dispatch<SetStateAction<string>>;
+export type Web_NotificationsView_NotificationsView_Heading = HTMLHeadingElement | null;
+export type Web_NotificationsView_NotificationsView_HeadingRef = RefObject<Web_NotificationsView_NotificationsView_Heading>;
 export type Web_NotificationsView_NotificationsView_Load_Returns = Promise<void>;
 export type Web_NotificationsView_NotificationsView_Load_Results = [Web_Notifications_Target[], Web_Notifications_Event[]];
 export type Web_NotificationsView_NotificationsView_Load_NextTargets = Web_Notifications_Target[];
@@ -90,6 +93,7 @@ export type Web_NotificationsView_NotificationsView_Reload_Returns = Promise<voi
 export type Web_NotificationsView_NotificationsView_Reload = () => Web_NotificationsView_NotificationsView_Reload_Returns;
 export type Web_NotificationsView_NotificationsView_Remove_Target = Web_Notifications_Target;
 export type Web_NotificationsView_NotificationsView_Remove_Returns = Promise<void>;
+export type Web_NotificationsView_NotificationsView_Remove_Heading = HTMLHeadingElement | null;
 export type Web_NotificationsView_NotificationsView_Remove = (target: Web_NotificationsView_NotificationsView_Remove_Target) => Web_NotificationsView_NotificationsView_Remove_Returns;
 export type Web_NotificationsView_NotificationsView_SendTest_Target = Web_Notifications_Target;
 export type Web_NotificationsView_NotificationsView_SendTest_Returns = Promise<void>;

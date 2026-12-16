@@ -8,9 +8,13 @@ import { loadConfig } from '../../config.js';
 import { buildContainerRows, buildSettings } from '../../routes/dashboard.js';
 
 import type {
+  Tests_Routes_Dashboard_BuildContainerRows_BuildsARowForAContainerNamedLikeABuiltInObjectProperty_Rows,
+  Tests_Routes_Dashboard_BuildContainerRows_CombinesLabelAndDashboardBackupVolumesByContainerNameAndExplainsEachMount_RecreatedId,
+  Tests_Routes_Dashboard_BuildContainerRows_CombinesLabelAndDashboardBackupVolumesByContainerNameAndExplainsEachMount_Rows,
   Tests_Routes_Dashboard_BuildContainerRows_ManagesOutpostItselfAndExplainsAutomaticRemoval_Containers,
   Tests_Routes_Dashboard_BuildContainerRows_ManagesOutpostItselfAndExplainsAutomaticRemoval_Rows,
   Tests_Routes_Dashboard_BuildContainerRows_MarksManagedAndExcludedContainers_Rows,
+  Tests_Routes_Dashboard_BuildContainerRows_SurfacesDatabaseAutoProtectionAndBackupVolumesOnRows_Rows,
   Tests_Routes_Dashboard_BuildSettings_KeepsRuntimeAndSystemConfigSeparate_Settings,
   Tests_Routes_Dashboard_BuildSettings_KeepsRuntimeAndSystemConfigSeparate_TimeZone,
 } from '../../types/tests/routes/dashboard.test.d.ts';
@@ -288,6 +292,189 @@ describe('buildContainerRows', () => {
     return;
   });
 
+  it('combines label and dashboard backup volumes by container name and explains each mount', () => {
+    const recreatedId: Tests_Routes_Dashboard_BuildContainerRows_CombinesLabelAndDashboardBackupVolumesByContainerNameAndExplainsEachMount_RecreatedId = `ffffffffffff${'6'.repeat(52)}`;
+    const rows: Tests_Routes_Dashboard_BuildContainerRows_CombinesLabelAndDashboardBackupVolumesByContainerNameAndExplainsEachMount_Rows = buildContainerRows([
+      {
+        Id: recreatedId,
+        Names: ['/web'],
+        Image: 'nginx:2',
+        ImageID: 'sha256:6',
+        Labels: { 'io.cbnventures.outpost.backup-volumes': '/config' },
+        State: 'running',
+      },
+      {
+        Id: `aaaaaaaaaaaa${'7'.repeat(52)}`,
+        Names: ['/outpost'],
+        Image: 'cbnventures/outpost:latest',
+        ImageID: 'sha256:7',
+        State: 'running',
+      },
+    ], {
+      labelMode: 'opt-out',
+      selfId: `aaaaaaaaaaaa${'7'.repeat(52)}`,
+      monitorOnly: false,
+    }, [], [
+      {
+        Id: recreatedId,
+        Name: '/web',
+        Image: 'sha256:6',
+        Config: { Image: 'nginx:2' },
+        HostConfig: { NetworkMode: 'bridge' },
+        NetworkSettings: { Networks: { bridge: {} } },
+        Mounts: [
+          {
+            Type: 'volume',
+            Name: 'web-config',
+            Destination: '/config',
+            RW: true,
+          },
+          {
+            Type: 'volume',
+            Name: 'web-data',
+            Destination: '/data',
+            RW: true,
+          },
+          {
+            Type: 'volume',
+            Name: 'outpost-data',
+            Destination: '/outpost',
+            RW: true,
+          },
+        ],
+        State: {
+          Running: true,
+          Status: 'running',
+        },
+      },
+      {
+        Id: `aaaaaaaaaaaa${'7'.repeat(52)}`,
+        Name: '/outpost',
+        Image: 'sha256:7',
+        Config: { Image: 'cbnventures/outpost:latest' },
+        HostConfig: { NetworkMode: 'bridge' },
+        NetworkSettings: { Networks: { bridge: {} } },
+        Mounts: [{
+          Type: 'volume',
+          Name: 'outpost-data',
+          Destination: '/config',
+          RW: true,
+        }],
+        State: {
+          Running: true,
+          Status: 'running',
+        },
+      },
+    ], {
+      allContainers: [],
+      dataDirectory: '/config',
+      selections: { web: ['/data'] },
+    });
+
+    expect(rows.find((row) => row['name'] === 'web')).toMatchObject({
+      backupVolumes: [
+        '/config',
+        '/data',
+      ],
+      backupVolumeMounts: [
+        {
+          path: '/config',
+          volumeName: 'web-config',
+          eligible: true,
+          source: 'label',
+          selected: true,
+        },
+        {
+          path: '/data',
+          volumeName: 'web-data',
+          eligible: true,
+          source: 'setting',
+          selected: true,
+        },
+        {
+          path: '/outpost',
+          volumeName: 'outpost-data',
+          eligible: false,
+          reason: 'Holds Outpost\'s own data',
+          selected: false,
+        },
+      ],
+    });
+
+    return;
+  });
+
+  it('surfaces database auto-protection and backup volumes on rows', () => {
+    const rows: Tests_Routes_Dashboard_BuildContainerRows_SurfacesDatabaseAutoProtectionAndBackupVolumesOnRows_Rows = buildContainerRows([{
+      Id: 'eeeeeeeeeeee5555',
+      Names: ['/db'],
+      Image: 'postgres:17',
+      ImageID: 'sha256:5',
+      Labels: { 'io.cbnventures.outpost.backup-volumes': '/var/lib/postgresql/data' },
+      HostConfig: {
+        NetworkMode: 'bridge',
+        AutoRemove: false,
+      },
+      State: 'running',
+    }], {
+      labelMode: 'opt-out',
+      selfId: undefined,
+      monitorOnly: false,
+    }, [], [{
+      Id: 'eeeeeeeeeeee5555',
+      Name: '/db',
+      Image: 'sha256:5',
+      Config: { Image: 'postgres:17' },
+      HostConfig: {
+        NetworkMode: 'bridge',
+        AutoRemove: false,
+      },
+      NetworkSettings: { Networks: { bridge: {} } },
+      Mounts: [],
+      State: {
+        Running: true,
+        Status: 'running',
+      },
+    }]);
+
+    expect(rows[0]).toMatchObject({
+      backupVolumes: ['/var/lib/postgresql/data'],
+      databaseImage: true,
+      managed: true,
+      monitorOnly: true,
+      monitorOnlyReason: 'database-default',
+    });
+
+    return;
+  });
+
+  it('builds a row for a container named like a built-in object property', () => {
+    const rows: Tests_Routes_Dashboard_BuildContainerRows_BuildsARowForAContainerNamedLikeABuiltInObjectProperty_Rows = buildContainerRows([{
+      Id: 'ffffffffffff8888',
+      Names: ['/constructor'],
+      Image: 'nginx:1',
+      ImageID: 'sha256:8',
+      Labels: {},
+      State: 'running',
+    }], {
+      labelMode: 'opt-out',
+      selfId: undefined,
+      monitorOnly: false,
+    }, [], [], {
+      allContainers: [],
+      dataDirectory: '/config',
+      selections: { web: ['/data'] },
+    });
+
+    expect(rows[0]).toMatchObject({
+      backupVolumes: [],
+      backupVolumeMounts: [],
+      name: 'constructor',
+    });
+
+    return;
+  });
+
   return;
 });
 
@@ -319,6 +506,7 @@ describe('buildSettings', () => {
         schedule: '0 0 4 * * *',
         settleSeconds: 10,
         stopTimeoutSeconds: 30,
+        volumeBackupMaxMib: 512,
       },
       system: {
         dataDirectory: '/var/lib/outpost',

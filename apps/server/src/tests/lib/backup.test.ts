@@ -41,6 +41,7 @@ const validDocument: Tests_Lib_BackupTest_Document = {
     schedule: '0 0 4 * * *',
     settleSeconds: 10,
     stopTimeoutSeconds: 30,
+    volumeBackupMaxMib: 512,
   },
   version: 1,
 };

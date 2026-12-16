@@ -33,7 +33,7 @@ Self-hosters run dozens of containers that need to stay on current images for se
 
 ### Value Proposition
 
-Outpost watches registries on a schedule and recreates containers on new images with their original configuration, volumes, and networks intact. If the new container stops or reports unhealthy, Outpost puts the old container back. It runs as a non-root s6-overlay appliance and needs only the Docker socket and a volume for its data.
+Outpost watches registries on a schedule and recreates containers on new images with their original configuration, volumes, and networks intact. If the new container stops or reports unhealthy, Outpost rolls back to the previous container and image; for Docker volumes chosen on the dashboard or with a label, it saves a copy of the failed version's data and log, then restores the volumes exactly as they were. Known database images default to monitor-only in opt-out mode. It runs as a non-root s6-overlay appliance and needs only the Docker socket and a volume for its data.
 
 ## Product Direction
 
@@ -113,7 +113,8 @@ Outpost is a self-hosted container updater for Docker and a modern Watchtower re
 ### Key Features
 
 - **Safe recreation** — Keeps env, labels, ports, volumes (including anonymous ones), and every network attachment.
-- **Automatic rollback** — Restores the previous container when the new one stops or reports unhealthy.
+- **Automatic container rollback** — Restores the previous container and image when the new one stops or reports unhealthy. Docker volumes chosen with **Backup volumes** on the dashboard or `io.cbnventures.outpost.backup-volumes` are copied first, so a failed update keeps a copy of its data and the volumes come back exactly as they were.
+- **Database protection** — Known database and stateful images default to monitor-only in opt-out mode unless explicitly opted in.
 - **Digest-first checks** — Asks the registry before pulling, so up-to-date containers cost one HEAD request.
 - **Label control** — Opt-out (update everything) or opt-in mode, plus per-container monitor-only.
 - **Dependency order** — Compose `depends_on` services are updated before the services that need them.
@@ -128,19 +129,19 @@ Outpost is a self-hosted container updater for Docker and a modern Watchtower re
 
 ## Glossary
 
-| Term          | Definition                                                                                                                   |
-|---------------|------------------------------------------------------------------------------------------------------------------------------|
-| Cycle         | One pass over the selected containers, started by the schedule, the API, or the dashboard, producing one report.             |
-| Check         | A cycle that only compares registry digests; it never pulls or changes Docker state.                                         |
-| Update        | A cycle that pulls new images and recreates containers.                                                                      |
-| Report        | The per-container results of a cycle: updated, available, held, up-to-date, skipped, rolled-back, kept-unhealthy, or failed. |
-| Label mode    | `opt-out` updates every container unless labeled off; `opt-in` updates only containers labeled on.                           |
-| Monitor-only  | Report available updates without recreating containers, globally or per container.                                           |
-| Remote digest | The manifest digest the registry reports for an image tag, compared with the digest of the running image.                    |
-| Recreation    | Stopping a container, starting an identical one on the new image, and removing the old one once the new is up.               |
-| Rollback      | Removing a failed replacement and restarting the previous container under its original name.                                 |
-| Held          | An image that was rolled back; Outpost skips it until a newer image appears or an update runs with rollback disabled.        |
-| Settle period | How long a container without a healthcheck must keep running before an update counts as successful.                          |
+| Term          | Definition                                                                                                                                             |
+|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Cycle         | One pass over the selected containers, started by the schedule, the API, or the dashboard, producing one report.                                       |
+| Check         | A cycle that only compares registry digests; it never pulls or changes Docker state.                                                                   |
+| Update        | A cycle that pulls new images and recreates containers.                                                                                                |
+| Report        | The per-container results of a cycle: updated, available, held, up-to-date, skipped, rolled-back, kept-unhealthy, or failed.                           |
+| Label mode    | `opt-out` updates every container unless labeled off; `opt-in` updates only containers labeled on.                                                     |
+| Monitor-only  | Report available updates without recreating containers, globally or per container. In opt-out mode, known database images are monitor-only by default. |
+| Remote digest | The manifest digest the registry reports for an image tag, compared with the digest of the running image.                                              |
+| Recreation    | Stopping a container, starting an identical one on the new image, and removing the old one once the new is up.                                         |
+| Rollback      | Removing a failed replacement and restarting the previous container and image under the original name, plus restoring chosen Docker volumes exactly.   |
+| Held          | An image that was rolled back; Outpost skips it until a newer image appears or an update runs with rollback disabled.                                  |
+| Settle period | How long a container without a healthcheck must keep running before an update counts as successful.                                                    |
 
 ## Additional Vision Notes
 

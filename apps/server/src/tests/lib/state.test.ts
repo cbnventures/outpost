@@ -111,6 +111,8 @@ import type {
   Tests_Lib_State_RejectedImages_RemembersRolledBackImages_State,
   Tests_Lib_State_RuntimeSettings_KeepsDebugLoggingAcrossRestarts_Reopened,
   Tests_Lib_State_RuntimeSettings_KeepsDebugLoggingAcrossRestarts_State,
+  Tests_Lib_State_RuntimeSettings_KeepsTheBackupVolumesChosenForEachContainerByNameAcrossRestarts_Reopened,
+  Tests_Lib_State_RuntimeSettings_KeepsTheBackupVolumesChosenForEachContainerByNameAcrossRestarts_State,
   Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_Reopened,
   Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_Settings,
   Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_State,
@@ -1405,6 +1407,59 @@ describe('runtime settings', () => {
     return;
   });
 
+  it('keeps the backup volumes chosen for each container by name across restarts', () => {
+    const state: Tests_Lib_State_RuntimeSettings_KeepsTheBackupVolumesChosenForEachContainerByNameAcrossRestarts_State = new State(getDataDirectory());
+
+    expect(state.getBackupVolumeSelections()).toStrictEqual({});
+
+    state.setBackupVolumeSelections({
+      cache: [],
+      db: ['/var/lib/postgresql/data'],
+      web: [
+        '/data',
+        '/config/',
+        '/data',
+      ],
+    });
+
+    expect(state.getBackupVolumeSelections()).toStrictEqual({
+      db: ['/var/lib/postgresql/data'],
+      web: [
+        '/config',
+        '/data',
+      ],
+    });
+
+    state.close();
+
+    const reopened: Tests_Lib_State_RuntimeSettings_KeepsTheBackupVolumesChosenForEachContainerByNameAcrossRestarts_Reopened = new State(getDataDirectory());
+
+    expect(reopened.getBackupVolumeSelections()['web']).toStrictEqual([
+      '/config',
+      '/data',
+    ]);
+
+    reopened.setBackupVolumeSelections({
+      ...reopened.getBackupVolumeSelections(),
+      db: [],
+    });
+
+    expect(reopened.getBackupVolumeSelections()).toStrictEqual({
+      web: [
+        '/config',
+        '/data',
+      ],
+    });
+
+    reopened.setBackupVolumeSelections({ app: ['/srv'] });
+
+    expect(reopened.getBackupVolumeSelections()).toStrictEqual({ app: ['/srv'] });
+
+    reopened.close();
+
+    return;
+  });
+
   it('seeds and persists runtime settings', () => {
     const state: Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_State = new State(getDataDirectory());
     const settings: Tests_Lib_State_RuntimeSettings_SeedsAndPersistsRuntimeSettings_Settings = {
@@ -1416,6 +1471,7 @@ describe('runtime settings', () => {
       schedule: '0 0 4 * * *',
       settleSeconds: 10,
       stopTimeoutSeconds: 30,
+      volumeBackupMaxMib: 512,
     };
 
     expect(state.getRuntimeSettings(settings)).toEqual(settings);

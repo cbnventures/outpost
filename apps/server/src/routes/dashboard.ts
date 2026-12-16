@@ -1,19 +1,37 @@
-import { ENABLE_LABEL, MONITOR_ONLY_LABEL, selectContainers } from 'outpost-package-updater';
+import {
+  BACKUP_VOLUMES_LABEL,
+  chosenBackupPaths,
+  describeBackupVolumeMounts,
+  ENABLE_LABEL,
+  isDatabaseImage,
+  normalizeMountPath,
+  parseBackupVolumesLabel,
+  resolveMonitorOnly,
+  selectContainers,
+} from 'outpost-package-updater';
 
 import { applyRuntimeSettings, runtimeSettingsFromConfig } from '../config.js';
+import { backupVolumeRefusal } from '../lib/backup-volume-refusal.js';
 import { sendError, sendValidationError } from '../lib/http.js';
 import { logError, logInfo, setDebugLogging } from '../lib/logger.js';
 import {
+  backupVolumeSelections,
+  backupVolumesUpdate,
   checkStart,
   diagnosticsUpdate,
   runtimeSettings,
   updateStart,
 } from '../lib/schema.js';
+import { containerNamePattern } from '../regex.js';
 
 import type {
   Routes_Dashboard_BuildContainerRows_AutoRemove,
+  Routes_Dashboard_BuildContainerRows_BackupContext,
+  Routes_Dashboard_BuildContainerRows_BackupVolumeMounts,
+  Routes_Dashboard_BuildContainerRows_BackupVolumes,
   Routes_Dashboard_BuildContainerRows_ConfiguredImage,
   Routes_Dashboard_BuildContainerRows_Containers,
+  Routes_Dashboard_BuildContainerRows_DatabaseImage,
   Routes_Dashboard_BuildContainerRows_Inspected,
   Routes_Dashboard_BuildContainerRows_InspectedAutoRemove,
   Routes_Dashboard_BuildContainerRows_InspectedConfiguredImage,
@@ -24,23 +42,40 @@ import type {
   Routes_Dashboard_BuildContainerRows_LastReport,
   Routes_Dashboard_BuildContainerRows_LastResult,
   Routes_Dashboard_BuildContainerRows_Managed,
+  Routes_Dashboard_BuildContainerRows_MonitorOnlyState,
   Routes_Dashboard_BuildContainerRows_Name,
   Routes_Dashboard_BuildContainerRows_NetworkMode,
   Routes_Dashboard_BuildContainerRows_Note,
   Routes_Dashboard_BuildContainerRows_Options,
+  Routes_Dashboard_BuildContainerRows_OutpostDataVolumes,
   Routes_Dashboard_BuildContainerRows_Pinned,
   Routes_Dashboard_BuildContainerRows_Reports,
   Routes_Dashboard_BuildContainerRows_Returns,
   Routes_Dashboard_BuildContainerRows_Selection,
+  Routes_Dashboard_BuildContainerRows_SettingPaths,
   Routes_Dashboard_BuildContainerRows_Skipped,
   Routes_Dashboard_BuildContainerRows_SummaryAutoRemove,
   Routes_Dashboard_BuildContainerRows_SummaryNetworkMode,
   Routes_Dashboard_BuildSettings_Config,
   Routes_Dashboard_BuildSettings_Returns,
   Routes_Dashboard_BuildSettings_TimeZone,
+  Routes_Dashboard_FindOutpostDataVolumes_DataDirectory,
+  Routes_Dashboard_FindOutpostDataVolumes_Destination,
+  Routes_Dashboard_FindOutpostDataVolumes_HoldingMount,
+  Routes_Dashboard_FindOutpostDataVolumes_Returns,
+  Routes_Dashboard_FindOutpostDataVolumes_Self,
   Routes_Dashboard_Runner_Access,
   Routes_Dashboard_Runner_Config,
   Routes_Dashboard_Runner_Constructor_Dependencies,
+  Routes_Dashboard_Runner_DescribeBackupVolumes_AllContainers,
+  Routes_Dashboard_Runner_DescribeBackupVolumes_Container,
+  Routes_Dashboard_Runner_DescribeBackupVolumes_Inspected,
+  Routes_Dashboard_Runner_DescribeBackupVolumes_ListedContainers,
+  Routes_Dashboard_Runner_DescribeBackupVolumes_Name,
+  Routes_Dashboard_Runner_DescribeBackupVolumes_Paths,
+  Routes_Dashboard_Runner_DescribeBackupVolumes_Returns,
+  Routes_Dashboard_Runner_DescribeBackupVolumes_Self,
+  Routes_Dashboard_Runner_DescribeBackupVolumes_SelfId,
   Routes_Dashboard_Runner_EventHeartbeatMilliseconds,
   Routes_Dashboard_Runner_GetOverview_Returns,
   Routes_Dashboard_Runner_GetOverview_Returns_TimeZone,
@@ -50,6 +85,12 @@ import type {
   Routes_Dashboard_Runner_OnRuntimeSettingsChanged,
   Routes_Dashboard_Runner_Register_App,
   Routes_Dashboard_Runner_Register_Returns,
+  Routes_Dashboard_Runner_RouteBackupVolumes_Described,
+  Routes_Dashboard_Runner_RouteBackupVolumes_ErrorMessage,
+  Routes_Dashboard_Runner_RouteBackupVolumes_Name,
+  Routes_Dashboard_Runner_RouteBackupVolumes_Request,
+  Routes_Dashboard_Runner_RouteBackupVolumes_Response,
+  Routes_Dashboard_Runner_RouteBackupVolumes_Returns,
   Routes_Dashboard_Runner_RouteChecks_ContainerId,
   Routes_Dashboard_Runner_RouteChecks_Request,
   Routes_Dashboard_Runner_RouteChecks_RequestBody,
@@ -83,6 +124,22 @@ import type {
   Routes_Dashboard_Runner_RouteStatus_Request,
   Routes_Dashboard_Runner_RouteStatus_Response,
   Routes_Dashboard_Runner_RouteStatus_Returns,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_AllContainers,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_CheckedSelections,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Described,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_ErrorMessage,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_LimitMessage,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Mount,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Name,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Path,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Refusal,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Request,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_RequestBody,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Response,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Returns,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_SavedList,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_SavedPaths,
+  Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Selections,
   Routes_Dashboard_Runner_RouteUpdateDiagnostics_Enabled,
   Routes_Dashboard_Runner_RouteUpdateDiagnostics_Request,
   Routes_Dashboard_Runner_RouteUpdateDiagnostics_RequestBody,
@@ -268,6 +325,10 @@ export class Runner {
 
     app.get('/api/v1/containers', this.#access.requireScope('status:read', false), this['routeContainers'].bind(this));
 
+    app.get('/api/v1/containers/:name/backup-volumes', this.#access.requireScope('status:read', false), this['routeBackupVolumes'].bind(this));
+
+    app.put('/api/v1/containers/:name/backup-volumes', this.#access.requireSession(true), this['routeUpdateBackupVolumes'].bind(this));
+
     app.get('/api/v1/history', this.#access.requireScope('status:read', false), this['routeHistory'].bind(this));
 
     app.get('/api/v1/settings', this.#access.requireScope('status:read', false), this['routeSettings'].bind(this));
@@ -422,6 +483,192 @@ export class Runner {
   }
 
   /**
+   * Routes - Dashboard - Describe Backup Volumes.
+   *
+   * Reads one container's Backup volumes setting and every mount it has, with
+   * whether each can be backed up. Returns undefined for an unknown name.
+   *
+   * @param {Routes_Dashboard_Runner_DescribeBackupVolumes_Name}             name               - Name.
+   * @param {Routes_Dashboard_Runner_DescribeBackupVolumes_ListedContainers} [listedContainers] - Listed containers.
+   *
+   * @private
+   *
+   * @returns {Routes_Dashboard_Runner_DescribeBackupVolumes_Returns}
+   *
+   * @since 1.3.0
+   */
+  private async describeBackupVolumes(name: Routes_Dashboard_Runner_DescribeBackupVolumes_Name, listedContainers?: Routes_Dashboard_Runner_DescribeBackupVolumes_ListedContainers): Routes_Dashboard_Runner_DescribeBackupVolumes_Returns {
+    if (containerNamePattern.test(name) === false) {
+      return undefined;
+    }
+
+    const allContainers: Routes_Dashboard_Runner_DescribeBackupVolumes_AllContainers = listedContainers ?? await this.#listContainers(true);
+    const container: Routes_Dashboard_Runner_DescribeBackupVolumes_Container = allContainers.find((candidate) => candidate['Names'].some((candidateName) => candidateName.replace('/', '') === name));
+
+    if (container === undefined) {
+      return undefined;
+    }
+
+    const inspected: Routes_Dashboard_Runner_DescribeBackupVolumes_Inspected = await this.#inspectContainer(container['Id']);
+    const selfId: Routes_Dashboard_Runner_DescribeBackupVolumes_SelfId = this.#config['updater']['selfId'];
+    const self: Routes_Dashboard_Runner_DescribeBackupVolumes_Self = (selfId === undefined) ? undefined : await this.#inspectContainer(selfId).catch(() => undefined);
+    const paths: Routes_Dashboard_Runner_DescribeBackupVolumes_Paths = chosenBackupPaths(this.#config['updater']['backupVolumeSelections'], name);
+
+    return {
+      container: name,
+      mounts: describeBackupVolumeMounts({
+        containerId: container['Id'],
+        mounts: inspected['Mounts'] ?? [],
+        labelValue: (container['Labels'] ?? {})[BACKUP_VOLUMES_LABEL],
+        settingPaths: paths,
+        allContainers,
+        outpostDataVolumes: findOutpostDataVolumes(self, this.#config['dataDirectory']),
+      }),
+      paths,
+    };
+  }
+
+  /**
+   * Routes - Dashboard - Route Backup Volumes.
+   *
+   * Returns one container's Backup volumes setting with every mount it has,
+   * whether each can be backed up, and which ones the label already chose.
+   *
+   * @param {Routes_Dashboard_Runner_RouteBackupVolumes_Request}  request  - Request.
+   * @param {Routes_Dashboard_Runner_RouteBackupVolumes_Response} response - Response.
+   *
+   * @private
+   *
+   * @returns {Routes_Dashboard_Runner_RouteBackupVolumes_Returns}
+   *
+   * @since 1.3.0
+   */
+  private async routeBackupVolumes(request: Routes_Dashboard_Runner_RouteBackupVolumes_Request, response: Routes_Dashboard_Runner_RouteBackupVolumes_Response): Routes_Dashboard_Runner_RouteBackupVolumes_Returns {
+    const name: Routes_Dashboard_Runner_RouteBackupVolumes_Name = String(request.params['name'] ?? '');
+
+    try {
+      const described: Routes_Dashboard_Runner_RouteBackupVolumes_Described = await this.describeBackupVolumes(name);
+
+      if (described === undefined) {
+        sendError(response, 404, 'container_not_found', `Outpost can't find a container named ${name}.`);
+
+        return;
+      }
+
+      response.json(described);
+    } catch (error) {
+      const errorMessage: Routes_Dashboard_Runner_RouteBackupVolumes_ErrorMessage = (error instanceof Error) ? error['message'] : String(error);
+
+      logError('dashboard', `Could not read the backup volumes of ${name}: ${errorMessage}`);
+
+      sendError(response, 502, 'docker_unreachable', 'Outpost can\'t reach Docker. Check that the Docker socket is mounted.');
+    }
+
+    return;
+  }
+
+  /**
+   * Routes - Dashboard - Route Update Backup Volumes.
+   *
+   * Saves the paths chosen for one container by its name. Every path must be
+   * one of its mounts that can be backed up; paths the label sets are kept by
+   * the label and not saved again. Other containers' choices are kept until cleared.
+   *
+   * @param {Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Request}  request  - Request.
+   * @param {Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Response} response - Response.
+   *
+   * @private
+   *
+   * @returns {Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Returns}
+   *
+   * @since 1.3.0
+   */
+  private async routeUpdateBackupVolumes(request: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Request, response: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Response): Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Returns {
+    const name: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Name = String(request.params['name'] ?? '');
+    const requestBody: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_RequestBody = backupVolumesUpdate.safeParse(request.body ?? {});
+
+    if (requestBody['success'] === false) {
+      sendValidationError(response, 422, requestBody['error'], 'Check the highlighted fields.');
+
+      return;
+    }
+
+    try {
+      const allContainers: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_AllContainers = await this.#listContainers(true);
+      const described: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Described = await this.describeBackupVolumes(name, allContainers);
+
+      if (described === undefined) {
+        sendError(response, 404, 'container_not_found', `Outpost can't find a container named ${name}.`);
+
+        return;
+      }
+
+      const savedPaths: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_SavedPaths = [];
+
+      for (const requestedPath of requestBody['data']['paths']) {
+        const path: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Path = normalizeMountPath(requestedPath);
+        const mount: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Mount = described['mounts'].find((candidate) => candidate['path'] === path);
+        const refusal: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Refusal = backupVolumeRefusal(name, path, mount);
+
+        if (refusal !== undefined) {
+          sendError(response, 422, 'invalid_request', refusal, [{
+            field: 'paths',
+            message: refusal,
+            path: ['paths'],
+          }]);
+
+          return;
+        }
+
+        if (
+          mount !== undefined
+          && mount['source'] !== 'label'
+          && savedPaths.includes(path) === false
+        ) {
+          savedPaths.push(path);
+        }
+      }
+
+      // Choices are kept by name until cleared, so a container that is removed and recreated keeps its choice.
+      const selections: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_Selections = this.#state.getBackupVolumeSelections();
+
+      Reflect.set(selections, name, savedPaths);
+
+      const checkedSelections: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_CheckedSelections = backupVolumeSelections.safeParse(selections);
+
+      if (checkedSelections['success'] === false) {
+        const limitMessage: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_LimitMessage = 'Outpost keeps Backup volumes for up to 1000 containers. Clear the setting on a container you no longer use, then save again.';
+
+        sendError(response, 422, 'invalid_request', limitMessage, [{
+          field: 'paths',
+          message: limitMessage,
+          path: ['paths'],
+        }]);
+
+        return;
+      }
+
+      this.#state.setBackupVolumeSelections(checkedSelections['data']);
+
+      Reflect.set(this.#config['updater'], 'backupVolumeSelections', this.#state.getBackupVolumeSelections());
+
+      const savedList: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_SavedList = (savedPaths.length === 0) ? 'none' : savedPaths.join(', ');
+
+      logInfo('dashboard', `Saved the backup volumes of ${name}: ${savedList}`);
+
+      response.json(await this.describeBackupVolumes(name));
+    } catch (error) {
+      const errorMessage: Routes_Dashboard_Runner_RouteUpdateBackupVolumes_ErrorMessage = (error instanceof Error) ? error['message'] : String(error);
+
+      logError('dashboard', `Could not save the backup volumes of ${name}: ${errorMessage}`);
+
+      sendError(response, 502, 'docker_unreachable', 'Outpost can\'t reach Docker. Check that the Docker socket is mounted.');
+    }
+
+    return;
+  }
+
+  /**
    * Routes - Dashboard - Route Containers.
    *
    * Lists every running container with whether Outpost manages it and why not.
@@ -439,10 +686,15 @@ export class Runner {
   private async routeContainers(_request: Routes_Dashboard_Runner_RouteContainers_Request, response: Routes_Dashboard_Runner_RouteContainers_Response): Routes_Dashboard_Runner_RouteContainers_Returns {
     try {
       const containers: Routes_Dashboard_Runner_RouteContainers_Containers = await this.#listContainers();
+      const allContainers: Routes_Dashboard_Runner_RouteContainers_Containers = await this.#listContainers(true);
       const inspectedContainers: Routes_Dashboard_Runner_RouteContainers_InspectedContainers = await Promise.all(containers.map(async (container) => this.#inspectContainer(container['Id'])));
 
       response.json({
-        items: buildContainerRows(containers, this.#config['updater'], this.#history.list(), inspectedContainers),
+        items: buildContainerRows(containers, this.#config['updater'], this.#history.list(), inspectedContainers, {
+          allContainers,
+          dataDirectory: this.#config['dataDirectory'],
+          selections: this.#config['updater']['backupVolumeSelections'] ?? {},
+        }),
       });
     } catch (error) {
       const errorMessage: Routes_Dashboard_Runner_RouteContainers_ErrorMessage = (error instanceof Error) ? error['message'] : String(error);
@@ -751,13 +1003,16 @@ export class Runner {
  * @param {Routes_Dashboard_BuildContainerRows_Options}             options             - Options.
  * @param {Routes_Dashboard_BuildContainerRows_Reports}             reports             - Reports.
  * @param {Routes_Dashboard_BuildContainerRows_InspectedContainers} inspectedContainers - Inspected containers.
+ * @param {Routes_Dashboard_BuildContainerRows_BackupContext}       [backupContext]     - Backup context.
  *
  * @returns {Routes_Dashboard_BuildContainerRows_Returns}
  *
  * @since 0.0.1
  */
-export function buildContainerRows(containers: Routes_Dashboard_BuildContainerRows_Containers, options: Routes_Dashboard_BuildContainerRows_Options, reports: Routes_Dashboard_BuildContainerRows_Reports, inspectedContainers: Routes_Dashboard_BuildContainerRows_InspectedContainers): Routes_Dashboard_BuildContainerRows_Returns {
+export function buildContainerRows(containers: Routes_Dashboard_BuildContainerRows_Containers, options: Routes_Dashboard_BuildContainerRows_Options, reports: Routes_Dashboard_BuildContainerRows_Reports, inspectedContainers: Routes_Dashboard_BuildContainerRows_InspectedContainers, backupContext?: Routes_Dashboard_BuildContainerRows_BackupContext): Routes_Dashboard_BuildContainerRows_Returns {
   const selection: Routes_Dashboard_BuildContainerRows_Selection = selectContainers(containers, options);
+  const selfInspected: Routes_Dashboard_BuildContainerRows_Inspected = (options['selfId'] === undefined) ? undefined : inspectedContainers.find((candidate) => options['selfId'] !== undefined && candidate['Id'].startsWith(options['selfId']) === true);
+  const outpostDataVolumes: Routes_Dashboard_BuildContainerRows_OutpostDataVolumes = (backupContext === undefined) ? [] : findOutpostDataVolumes(selfInspected, backupContext['dataDirectory']);
 
   return containers.map((container) => {
     const name: Routes_Dashboard_BuildContainerRows_Name = (container['Names'][0] ?? container['Id']).replace('/', '');
@@ -773,6 +1028,21 @@ export function buildContainerRows(containers: Routes_Dashboard_BuildContainerRo
     const autoRemove: Routes_Dashboard_BuildContainerRows_AutoRemove = inspectedAutoRemove === true || summaryAutoRemove === true;
     const inspectedConfiguredImage: Routes_Dashboard_BuildContainerRows_InspectedConfiguredImage = (inspected === undefined) ? undefined : inspected['Config']['Image'];
     const configuredImage: Routes_Dashboard_BuildContainerRows_ConfiguredImage = inspectedConfiguredImage ?? container['Image'];
+    const monitorOnlyState: Routes_Dashboard_BuildContainerRows_MonitorOnlyState = resolveMonitorOnly(configuredImage, labels, options);
+    const databaseImage: Routes_Dashboard_BuildContainerRows_DatabaseImage = isDatabaseImage(configuredImage);
+    const settingPaths: Routes_Dashboard_BuildContainerRows_SettingPaths = (backupContext === undefined) ? [] : chosenBackupPaths(backupContext['selections'], name).map((path) => normalizeMountPath(path));
+    const backupVolumes: Routes_Dashboard_BuildContainerRows_BackupVolumes = [...new Set([
+      ...parseBackupVolumesLabel(labels[BACKUP_VOLUMES_LABEL]),
+      ...settingPaths,
+    ])];
+    const backupVolumeMounts: Routes_Dashboard_BuildContainerRows_BackupVolumeMounts = describeBackupVolumeMounts({
+      containerId: container['Id'],
+      mounts: (inspected === undefined) ? [] : (inspected['Mounts'] ?? []),
+      labelValue: labels[BACKUP_VOLUMES_LABEL],
+      settingPaths,
+      allContainers: (backupContext === undefined) ? [] : backupContext['allContainers'],
+      outpostDataVolumes,
+    });
     const pinned: Routes_Dashboard_BuildContainerRows_Pinned = configuredImage.includes('@') === true || configuredImage.startsWith('sha256:') === true;
     const skipped: Routes_Dashboard_BuildContainerRows_Skipped = selection['skipped'].find((result) => result['container'] === name);
     const managed: Routes_Dashboard_BuildContainerRows_Managed = selection['candidates'].some((candidate) => candidate['Id'] === container['Id'])
@@ -809,7 +1079,11 @@ export function buildContainerRows(containers: Routes_Dashboard_BuildContainerRo
       managed,
       note,
       self: isSelf,
-      monitorOnly: options['monitorOnly'] === true || labels[MONITOR_ONLY_LABEL] === 'true',
+      monitorOnly: monitorOnlyState['monitorOnly'],
+      monitorOnlyReason: monitorOnlyState['reason'],
+      databaseImage,
+      backupVolumes,
+      backupVolumeMounts,
       lastAction: (lastResult !== undefined && lastReport !== undefined) ? (lastReport['action'] ?? 'update') : undefined,
       lastStatus: (lastResult !== undefined) ? lastResult['status'] : undefined,
       lastDetail: (lastResult !== undefined) ? lastResult['detail'] : undefined,
@@ -817,6 +1091,50 @@ export function buildContainerRows(containers: Routes_Dashboard_BuildContainerRo
       lastCheckedAt: (lastResult !== undefined && lastReport !== undefined) ? lastReport['finishedAt'] : undefined,
     };
   }).sort((a, b) => a['name'].localeCompare(b['name']));
+}
+
+/**
+ * Routes - Dashboard - Find Outpost Data Volumes.
+ *
+ * Names the Docker volume that holds Outpost's data folder, which the Backup
+ * volumes setting never offers because emptying it would delete Outpost's data.
+ *
+ * @param {Routes_Dashboard_FindOutpostDataVolumes_Self}          self          - Self.
+ * @param {Routes_Dashboard_FindOutpostDataVolumes_DataDirectory} dataDirectory - Data directory.
+ *
+ * @returns {Routes_Dashboard_FindOutpostDataVolumes_Returns}
+ *
+ * @since 1.3.0
+ */
+export function findOutpostDataVolumes(self: Routes_Dashboard_FindOutpostDataVolumes_Self, dataDirectory: Routes_Dashboard_FindOutpostDataVolumes_DataDirectory): Routes_Dashboard_FindOutpostDataVolumes_Returns {
+  let holdingMount: Routes_Dashboard_FindOutpostDataVolumes_HoldingMount = undefined;
+
+  for (const mount of (self === undefined) ? [] : (self['Mounts'] ?? [])) {
+    const destination: Routes_Dashboard_FindOutpostDataVolumes_Destination = normalizeMountPath(mount['Destination']);
+
+    if (
+      (
+        dataDirectory === destination
+        || dataDirectory.startsWith(`${destination}/`) === true
+      )
+      && (
+        holdingMount === undefined
+        || destination.length > normalizeMountPath(holdingMount['Destination']).length
+      )
+    ) {
+      holdingMount = mount;
+    }
+  }
+
+  if (
+    holdingMount === undefined
+    || holdingMount['Type'] !== 'volume'
+    || holdingMount['Name'] === undefined
+  ) {
+    return [];
+  }
+
+  return [holdingMount['Name']];
 }
 
 /**

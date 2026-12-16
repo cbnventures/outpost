@@ -1,10 +1,15 @@
 import { Cron } from 'croner';
 import { normalizeRegistryHost } from 'outpost-package-registry';
+import {
+  DEFAULT_VOLUME_BACKUP_MAX_MIB,
+  VOLUME_BACKUP_MAX_MIB_CEILING,
+} from 'outpost-package-updater';
 import { z } from 'zod';
 
 import {
   base64UrlPattern,
   containerIdPattern,
+  containerNamePattern,
   personalAccessTokenIdPattern,
   registryHostPattern,
   registryIdPattern,
@@ -254,6 +259,47 @@ export const updateStart = checkStart.extend({
 });
 
 /**
+ * Lib - Schema - Backup Volume Path.
+ *
+ * Validates one container path chosen in the Backup volumes setting with the
+ * same path rules as io.cbnventures.outpost.backup-volumes.
+ *
+ * @since 1.3.0
+ */
+export const backupVolumePath = z.string({ error: 'Enter a container path.' })
+  .trim()
+  .min(2, 'Choose a path inside the container, not /.')
+  .max(4096, 'Use a path of at most 4096 characters.')
+  .refine((path) => path.startsWith('/') === true && path.includes('\0') === false, 'Use a full path that starts with /.')
+  .refine((path) => path.split('/').every((segment) => segment !== '.' && segment !== '..'), 'Don\'t use . or .. in the path.')
+  .refine((path) => path.split('/').some((segment) => segment !== ''), 'Choose a path inside the container, not /.');
+
+/**
+ * Lib - Schema - Backup Volume Selections.
+ *
+ * Validates the saved Backup volumes setting: container names mapped to the
+ * paths chosen for each, as kept in the database and in exports.
+ *
+ * @since 1.3.0
+ */
+export const backupVolumeSelections = z.record(
+  z.string().regex(containerNamePattern, 'Use a Docker container name.'),
+  z.array(backupVolumePath).max(64, 'Choose at most 64 paths.'),
+).refine((selections) => Object.keys(selections).length <= 1000, 'Save at most 1000 containers.');
+
+/**
+ * Lib - Schema - Backup Volumes Update.
+ *
+ * Validates the paths sent when the Backup volumes setting of one container
+ * is saved. An empty list clears it.
+ *
+ * @since 1.3.0
+ */
+export const backupVolumesUpdate = z.strictObject({
+  paths: z.array(backupVolumePath, { error: 'Send the chosen paths as a list.' }).max(64, 'Choose at most 64 paths.'),
+}, { error: 'Check the highlighted fields.' });
+
+/**
  * Lib - Schema - Runtime Settings.
  *
  * Validates the behavior saved from the Settings page. The cron expression is
@@ -282,6 +328,7 @@ export const runtimeSettings = z.strictObject({
   stopTimeoutSeconds: z.number({ error: 'Enter a stop timeout.' }).int('Use whole seconds.').positive('Use at least 1 second.'),
   healthTimeoutSeconds: z.number({ error: 'Enter a health timeout.' }).int('Use whole seconds.').positive('Use at least 1 second.'),
   settleSeconds: z.number({ error: 'Enter a settle period.' }).int('Use whole seconds.').positive('Use at least 1 second.'),
+  volumeBackupMaxMib: z.number({ error: 'Enter a volume backup limit.' }).int('Use whole mebibytes.').positive('Use at least 1 MiB.').max(VOLUME_BACKUP_MAX_MIB_CEILING, `Use at most ${VOLUME_BACKUP_MAX_MIB_CEILING.toLocaleString('en-US')} MiB (1 TiB).`).default(DEFAULT_VOLUME_BACKUP_MAX_MIB),
 }, { error: 'Check the highlighted fields.' });
 
 /**

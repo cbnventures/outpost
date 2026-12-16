@@ -10,12 +10,14 @@ import {
   vi,
 } from 'vitest';
 
+import { loadConfig } from '../config.js';
 import { Runner as Handoff } from '../handoff.js';
 import { setDebugLogging } from '../lib/logger.js';
 import {
   finishSelfUpdate,
   handOver,
   HELPER_LABEL,
+  helperUpdaterOptions,
   planHelper,
   removeExitedHelpers,
 } from '../self-update.js';
@@ -45,6 +47,7 @@ import type {
   Tests_SelfUpdate_HandOver_SkipsAnImageThatFailedToStartLastTime_Result,
   Tests_SelfUpdate_HandOver_StopsAHelperThatNeverReachesOutpostByTheHandOverDeadline_Context,
   Tests_SelfUpdate_HandOver_StopsAHelperThatNeverReachesOutpostByTheHandOverDeadline_Result,
+  Tests_SelfUpdate_HelperUpdaterOptions_GivesTheHelperTheSavedVolumeBackupLimitAndBackupVolumes_Updater,
   Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Context,
   Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Engine,
   Tests_SelfUpdate_LogsEachStepWhileDebugLoggingIsOn_Lines,
@@ -92,6 +95,7 @@ const settings: Tests_SelfUpdate_Settings = {
     uid: 1000,
   },
   stopTimeoutSeconds: 30,
+  volumeBackupMaxMib: 2048,
 };
 
 /**
@@ -156,6 +160,7 @@ const request: Tests_SelfUpdate_Request = {
     detail: 'sha256:remote',
   }],
   startedAt: '2026-10-25T04:00:00.000Z',
+  backupVolumes: ['/extra'],
 };
 
 /**
@@ -336,6 +341,32 @@ describe('self update', () => {
     return;
   });
 
+  it('gives the helper the saved volume backup limit and backup volumes', () => {
+    const updater: Tests_SelfUpdate_HelperUpdaterOptions_GivesTheHelperTheSavedVolumeBackupLimitAndBackupVolumes_Updater = loadConfig({ OUTPOST_DATA_DIRECTORY: '/config' })['updater'];
+
+    expect(helperUpdaterOptions(updater, {
+      ...pending,
+      volumeBackupMaxMib: 2048,
+    })).toStrictEqual({
+      ...updater,
+      volumeBackupMaxMib: 2048,
+    });
+
+    expect(helperUpdaterOptions(updater, {
+      ...pending,
+      backupVolumes: ['/extra'],
+    })).toStrictEqual({
+      ...updater,
+      backupVolumeSelections: { outpost: ['/extra'] },
+    });
+
+    expect(helperUpdaterOptions(updater, pending)).toStrictEqual(updater);
+
+    expect(updater['volumeBackupMaxMib']).toBe(512);
+
+    return;
+  });
+
   it('hands over and reports a helper that stops early', async () => {
     const context: Tests_SelfUpdate_HandOver_HandsOverAndReportsAHelperThatStopsEarly_Context = createContext('early.json', 1);
     let savedPending: Tests_SelfUpdate_HandOver_HandsOverAndReportsAHelperThatStopsEarly_Pending = undefined;
@@ -361,6 +392,8 @@ describe('self update', () => {
       results: request['results'],
       startedAt: '2026-10-25T04:00:00.000Z',
       trigger: 'schedule',
+      volumeBackupMaxMib: 2048,
+      backupVolumes: ['/extra'],
     });
 
     expect(result).toStrictEqual({

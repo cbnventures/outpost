@@ -30,7 +30,7 @@ export type App_CreateApp_Dependencies_History = Pick<History, 'list'>;
 
 export type App_CreateApp_Dependencies_InspectContainer = (id: string) => Promise<DockerContainerInspect>;
 
-export type App_CreateApp_Dependencies_ListContainers = () => Promise<DockerContainerSummary[]>;
+export type App_CreateApp_Dependencies_ListContainers = (all?: boolean) => Promise<DockerContainerSummary[]>;
 
 export type App_CreateApp_Dependencies_Notifier = Notifier;
 

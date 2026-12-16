@@ -44,6 +44,8 @@ describe('loadConfig', () => {
         monitorOnly: false,
         cleanup: true,
         healthTimeoutSeconds: 900,
+        volumeBackupDirectory: '/config/volume-backups',
+        failedUpdateDirectory: '/config/failed-updates',
       },
     });
 
@@ -67,6 +69,8 @@ describe('loadConfig', () => {
       port: 22601,
       updater: {
         selfId: 'abcdef123456',
+        volumeBackupDirectory: '/var/lib/outpost/volume-backups',
+        failedUpdateDirectory: '/var/lib/outpost/failed-updates',
       },
     });
 
@@ -97,6 +101,7 @@ describe('runtime settings', () => {
       schedule: '0 30 3 * * *',
       settleSeconds: 20,
       stopTimeoutSeconds: 45,
+      volumeBackupMaxMib: 256,
     };
 
     applyRuntimeSettings(config, settings);

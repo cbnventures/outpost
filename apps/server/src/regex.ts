@@ -59,6 +59,16 @@ const cgroupContainerIdPattern = /(?:^|\/)(?:docker-|cri-containerd-|libpod-)?([
 const containerHostnamePattern = /^[0-9a-f]{12,64}$/;
 
 /**
+ * Regex - Container Name Pattern.
+ *
+ * Matches a Docker container name, which the Backup volumes setting is saved
+ * under so it outlives the container's recreation.
+ *
+ * @since 1.3.0
+ */
+const containerNamePattern = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,254}$/;
+
+/**
  * Regex - Container ID Pattern.
  *
  * Matches the short or full hexadecimal container ID sent to check one container.
@@ -246,6 +256,7 @@ export {
   cgroupContainerIdPattern,
   containerHostnamePattern,
   containerIdPattern,
+  containerNamePattern,
   csrfTokenPattern,
   encryptionKeyPattern,
   hostHeaderPattern,

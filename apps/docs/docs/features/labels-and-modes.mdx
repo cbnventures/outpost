@@ -17,7 +17,7 @@ tags:
 
 import { Terminology } from '@cbnventures/docusaurus-preset-nova/blocks';
 
-Decide which containers Outpost updates, which it only watches, and which it leaves alone, using two container labels and two settings.
+Decide which containers Outpost updates, which it only watches, which volumes it snapshots before recreation, and which containers it leaves alone.
 
 ## Why Use This Feature?
 
@@ -27,12 +27,15 @@ Decide which containers Outpost updates, which it only watches, and which it lea
 
 ## Labels
 
-| Label                                 | Value             | Effect                                                                                                                                                                                                |
-|---------------------------------------|-------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `io.cbnventures.outpost.enable`       | `true` or `false` | Opts a container in or out, depending on the <Terminology title="Update everything by default, or only what you label" to="/docs/reference/terminology#container-selection">label mode</Terminology>. |
-| `io.cbnventures.outpost.monitor-only` | `true`            | Reports a newer image for this container without recreating it.                                                                                                                                       |
+| Label                                   | Value                                      | Effect                                                                                                                                                                                                                                                                                                 |
+|-----------------------------------------|--------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `io.cbnventures.outpost.enable`         | `true` or `false`                          | Opts a container in or out, depending on the <Terminology title="Update everything by default, or only what you label" to="/docs/reference/terminology#container-selection">label mode</Terminology>.                                                                                                  |
+| `io.cbnventures.outpost.monitor-only`   | `true` or `false`                          | `true` reports a newer image without recreating the container; `false` overrides automatic database monitor-only protection in opt-out mode.                                                                                                                                                           |
+| `io.cbnventures.outpost.backup-volumes` | Comma-separated paths inside the container | Snapshots the listed Docker volumes while stopped before recreation and restores them exactly if rollback runs. Adds to the volumes chosen with **Backup volumes** on the Containers page. Host folders (bind mounts) are never backed up, and neither is a volume that another container also mounts. |
 
 Values are matched exactly, so `True`, `yes`, or `1` have no effect.
+
+You can also choose backup volumes without a label, with **Backup volumes** on the [Containers](/docs/features/dashboard/#containers) page. Outpost backs up the paths from both, as described in [Volume Snapshots](/docs/features/updates-and-rollback/#volume-snapshots).
 
 ## Label Mode
 
@@ -67,10 +70,11 @@ Containers that are left out by the label rules don't appear in the <Terminology
 
 ## Monitor-Only
 
-A <Terminology title="Tells you about updates but never applies them" to="/docs/reference/terminology#container-selection">monitor-only</Terminology> container is checked like any other, but when a newer image exists it is reported as `available` instead of being recreated. You can turn it on in two ways:
+A <Terminology title="Tells you about updates but never applies them" to="/docs/reference/terminology#container-selection">monitor-only</Terminology> container is checked like any other, but when a newer image exists it is reported as `available` instead of being recreated. Monitor-only applies in three ways:
 
 - **For one container** — Add `io.cbnventures.outpost.monitor-only: "true"` to it.
 - **For everything** — Turn on **Monitor only** on Outpost's **Settings** page.
+- **Automatic database protection** — In **Opt-out** mode, containers running known database and stateful images (such as `postgres`, `mariadb`, `mysql`, `mongo`, `redis`, `valkey`, `elasticsearch`, `clickhouse`, `minio`, `rabbitmq`, `kafka`, and `prometheus`) default to monitor-only automatically. The **Containers** page marks them **Database (monitor only)**, as described in [Dashboard](/docs/features/dashboard/#containers). Set `io.cbnventures.outpost.enable=true` or `io.cbnventures.outpost.monitor-only=false` to allow automatic updates, or `io.cbnventures.outpost.enable=false` to exclude the container completely.
 
 ```yaml title="compose.yml"
 services:
@@ -133,6 +137,6 @@ A container the label rules leave out never reaches these checks, so it gets no 
 
 ## Dependency Order
 
-Within a Compose project, services listed under `depends_on` are checked and updated before the services that depend on them. A database is updated before the app that uses it, for example.
+Within a Compose project, services listed under `depends_on` are checked and updated before the services that depend on them. A backend API service is updated before a web frontend that depends on it, for example.
 
 Containers from different projects, or started without Compose, keep the order Docker lists them in.

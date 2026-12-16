@@ -9,6 +9,16 @@
 export const administratorUsernamePattern = /^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/;
 
 /**
+ * Regex - Backup Volume Reason Suffix Pattern.
+ *
+ * Matches the end of a backup volume reason that repeats what "can't back
+ * up" already says, so the Containers page can show the reason once.
+ *
+ * @since 1.3.0
+ */
+export const backupVolumeReasonSuffixPattern = /, (?:never backed up|not a Docker volume)$/;
+
+/**
  * Regex - Base64 Padding Pattern.
  *
  * Matches the trailing padding that Base64URL encoding drops from WebAuthn
@@ -37,6 +47,16 @@ export const checkedLabelPattern = /Checked /;
  * @since 1.2.1
  */
 export const containerIdPattern = /^[0-9a-f]{12,64}$/;
+
+/**
+ * Regex - Container Name Pattern.
+ *
+ * Matches a Docker container name, which names each container in the Backup
+ * volumes setting of an export.
+ *
+ * @since 1.3.0
+ */
+export const containerNamePattern = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,254}$/;
 
 /**
  * Regex - Content Disposition Filename Pattern.
@@ -287,6 +307,16 @@ export const tokenPathPattern = /^\/api\/v1\/auth\/tokens\/([^/]+)$/;
  * @since 1.2.1
  */
 export const totpCodePattern = /^[0-9]{6}$/;
+
+/**
+ * Regex - Trailing Period Pattern.
+ *
+ * Matches the period that ends a sentence, so a refused import file's message
+ * can name the field in parentheses before its own period.
+ *
+ * @since 1.3.0
+ */
+export const trailingPeriodPattern = /\.$/;
 
 /**
  * Regex - Uppercase Letter Pattern.

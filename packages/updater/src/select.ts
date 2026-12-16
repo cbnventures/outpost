@@ -1,8 +1,18 @@
 import type {
+  Select_DatabaseImages,
+  Select_IsDatabaseImage_Image,
+  Select_IsDatabaseImage_LastSegment,
+  Select_IsDatabaseImage_Name,
+  Select_IsDatabaseImage_Repository,
+  Select_IsDatabaseImage_Returns,
   Select_IsOutpostImage_Image,
   Select_IsOutpostImage_LastSegment,
   Select_IsOutpostImage_Name,
   Select_IsOutpostImage_Returns,
+  Select_ResolveMonitorOnly_Image,
+  Select_ResolveMonitorOnly_Labels,
+  Select_ResolveMonitorOnly_Options,
+  Select_ResolveMonitorOnly_Returns,
   Select_SelectContainers_Containers,
   Select_SelectContainers_EnableLabel,
   Select_SelectContainers_Image,
@@ -51,6 +61,136 @@ export const ENABLE_LABEL = 'io.cbnventures.outpost.enable';
  * @since 0.0.1
  */
 export const MONITOR_ONLY_LABEL = 'io.cbnventures.outpost.monitor-only';
+
+/**
+ * Select - Database Images.
+ *
+ * Normalized repository basenames of well-known database, broker, and
+ * stateful storage images that default to monitor-only in opt-out mode.
+ *
+ * @since 1.3.0
+ */
+const databaseImages: Select_DatabaseImages = new Set([
+  'arangodb',
+  'cassandra',
+  'clickhouse',
+  'clickhouse-server',
+  'cockroach',
+  'cockroachdb',
+  'consul',
+  'couchdb',
+  'dragonfly',
+  'elasticsearch',
+  'etcd',
+  'influxdb',
+  'kafka',
+  'mariadb',
+  'meilisearch',
+  'memcached',
+  'milvus',
+  'minio',
+  'mongo',
+  'mongodb',
+  'mysql',
+  'nats',
+  'neo4j',
+  'opensearch',
+  'percona',
+  'percona-server',
+  'pgvector',
+  'postgis',
+  'postgres',
+  'postgresql',
+  'prometheus',
+  'qdrant',
+  'questdb',
+  'rabbitmq',
+  'redis',
+  'redis-stack',
+  'redis-stack-server',
+  'rethinkdb',
+  'scylladb',
+  'surrealdb',
+  'timescaledb',
+  'timescaledb-ha',
+  'typesense',
+  'valkey',
+  'victoria-metrics',
+  'weaviate',
+  'zookeeper',
+]);
+
+/**
+ * Select - Is Database Image.
+ *
+ * Reports whether an image reference names a known database or stateful
+ * storage image by its normalized final path segment. Image IDs never match.
+ *
+ * @param {Select_IsDatabaseImage_Image} image - Image.
+ *
+ * @returns {Select_IsDatabaseImage_Returns}
+ *
+ * @since 1.3.0
+ */
+export function isDatabaseImage(image: Select_IsDatabaseImage_Image): Select_IsDatabaseImage_Returns {
+  if (image.startsWith('sha256:') === true) {
+    return false;
+  }
+
+  const name: Select_IsDatabaseImage_Name = image.split('@')[0] ?? '';
+  const lastSegment: Select_IsDatabaseImage_LastSegment = name.split('/').pop() ?? '';
+  const repository: Select_IsDatabaseImage_Repository = (lastSegment.split(':')[0] ?? '').toLowerCase();
+
+  return databaseImages.has(repository);
+}
+
+/**
+ * Select - Resolve Monitor Only.
+ *
+ * Determines whether a selected container should only report updates and why.
+ * In opt-out mode, known database images default to monitor-only unless opted in.
+ *
+ * @param {Select_ResolveMonitorOnly_Image}   image   - Image.
+ * @param {Select_ResolveMonitorOnly_Labels}  labels  - Labels.
+ * @param {Select_ResolveMonitorOnly_Options} options - Options.
+ *
+ * @returns {Select_ResolveMonitorOnly_Returns}
+ *
+ * @since 1.3.0
+ */
+export function resolveMonitorOnly(image: Select_ResolveMonitorOnly_Image, labels: Select_ResolveMonitorOnly_Labels, options: Select_ResolveMonitorOnly_Options): Select_ResolveMonitorOnly_Returns {
+  if (options['monitorOnly'] === true) {
+    return {
+      monitorOnly: true,
+      reason: 'global',
+    };
+  }
+
+  if (labels[MONITOR_ONLY_LABEL] === 'true') {
+    return {
+      monitorOnly: true,
+      reason: 'label',
+    };
+  }
+
+  if (
+    options['labelMode'] === 'opt-out'
+    && isDatabaseImage(image) === true
+    && labels[ENABLE_LABEL] !== 'true'
+    && labels[ENABLE_LABEL] !== 'false'
+    && labels[MONITOR_ONLY_LABEL] !== 'false'
+  ) {
+    return {
+      monitorOnly: true,
+      reason: 'database-default',
+    };
+  }
+
+  return {
+    monitorOnly: false,
+    reason: undefined,
+  };
+}
 
 /**
  * Select - Containers.

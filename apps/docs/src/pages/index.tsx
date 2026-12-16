@@ -34,7 +34,7 @@ import type { Pages_Index_Home_Returns } from '../types/pages/index.d.ts';
  */
 function Home(): Pages_Index_Home_Returns {
   return (
-    <Layout description="Outpost keeps Docker containers on the latest image, recreates them with their original settings, and rolls back automatically when an update breaks.">
+    <Layout description="Outpost keeps Docker containers on the latest image, recreates them with their original settings, and rolls back the container and image automatically when an update breaks.">
       <Head>
         <title>Outpost - Self-Hosted Container Updater for Docker</title>
       </Head>
@@ -43,7 +43,7 @@ function Home(): Pages_Index_Home_Returns {
           <div className={styles['hero-content']}>
             <p className="nova-hero-eyebrow">Container Auto-Updater for Docker</p>
             <Heading as="h1" className="nova-hero-heading">
-              Keep every container current, and roll back when an update breaks.
+              Keep every container current, and roll back the container and image when an update breaks.
             </Heading>
             <p className="nova-hero-tagline">
               Outpost checks your registries on a schedule, recreates containers on new images with their settings, volumes, and networks intact, and restores the old container if the new one fails. A modern, non-root Watchtower replacement.
@@ -117,8 +117,8 @@ function Home(): Pages_Index_Home_Returns {
           items={[
             {
               icon: 'lucide:undo-2',
-              title: 'Automatic Rollback',
-              description: 'If the new container stops or reports unhealthy, Outpost removes it and starts the previous container again under its original name.',
+              title: 'Automatic Container Rollback',
+              description: 'If the new container stops or reports unhealthy, Outpost removes it and restarts the previous container and image, and can restore opt-in Docker volume snapshots exactly.',
             },
             {
               icon: 'lucide:hard-drive',
@@ -133,7 +133,7 @@ function Home(): Pages_Index_Home_Returns {
             {
               icon: 'lucide:tags',
               title: 'Label Control',
-              description: 'Update everything except what you label off, or only what you label on. Mark individual containers as monitor-only.',
+              description: 'Update everything except what you label off, or only what you label on. Known database images default to monitor-only in opt-out mode.',
             },
             {
               icon: 'lucide:bell',

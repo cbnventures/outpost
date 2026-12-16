@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { DEFAULT_VOLUME_BACKUP_MAX_MIB } from 'outpost-package-updater';
+
 import {
   cgroupContainerIdPattern,
   containerHostnamePattern,
@@ -58,6 +60,7 @@ export const defaultRuntimeSettings: Config_DefaultRuntimeSettings = {
   stopTimeoutSeconds: 30,
   healthTimeoutSeconds: 900,
   settleSeconds: 10,
+  volumeBackupMaxMib: DEFAULT_VOLUME_BACKUP_MAX_MIB,
 };
 
 /**
@@ -91,6 +94,9 @@ export function loadConfig(environment: Config_LoadConfig_Environment): Config_L
       healthTimeoutSeconds: defaultRuntimeSettings['healthTimeoutSeconds'],
       settleSeconds: defaultRuntimeSettings['settleSeconds'],
       selfId: readSelfId(environment['HOSTNAME']),
+      volumeBackupMaxMib: defaultRuntimeSettings['volumeBackupMaxMib'],
+      volumeBackupDirectory: join(dataDirectory, 'volume-backups'),
+      failedUpdateDirectory: join(dataDirectory, 'failed-updates'),
     },
   };
 }
@@ -117,6 +123,7 @@ export function applyRuntimeSettings(config: Config_ApplyRuntimeSettings_Config,
   Reflect.set(config['updater'], 'stopTimeoutSeconds', settings['stopTimeoutSeconds']);
   Reflect.set(config['updater'], 'healthTimeoutSeconds', settings['healthTimeoutSeconds']);
   Reflect.set(config['updater'], 'settleSeconds', settings['settleSeconds']);
+  Reflect.set(config['updater'], 'volumeBackupMaxMib', settings['volumeBackupMaxMib']);
 
   return;
 }
@@ -143,6 +150,7 @@ export function runtimeSettingsFromConfig(config: Config_RuntimeSettingsFromConf
     stopTimeoutSeconds: config['updater']['stopTimeoutSeconds'],
     healthTimeoutSeconds: config['updater']['healthTimeoutSeconds'],
     settleSeconds: config['updater']['settleSeconds'],
+    volumeBackupMaxMib: config['updater']['volumeBackupMaxMib'] ?? defaultRuntimeSettings['volumeBackupMaxMib'],
   };
 }
 

@@ -20,8 +20,10 @@ import type {
   Shared_AdministratorPasskeys,
   Shared_AdministratorSecurity,
   Shared_AuthenticatedToken,
+  Shared_BackupVolumeSelections,
   Shared_BrowserSession,
   Shared_EncryptedValue,
+  Shared_ExportedSettings,
   Shared_NotificationDelivery,
   Shared_NotificationTarget,
   Shared_NotificationTargetInput,
@@ -739,6 +741,12 @@ export type Lib_State_Runner_GetRuntimeSettings_Stored = string | undefined;
 
 export type Lib_State_Runner_GetRuntimeSettings_ParsedDefaults = Shared_RuntimeSettings;
 
+export type Lib_State_Runner_GetRuntimeSettings_StoredBackupLimit = string | undefined;
+
+export type Lib_State_Runner_GetRuntimeSettings_ParsedStored = Record<string, unknown>;
+
+export type Lib_State_Runner_GetRuntimeSettings_VolumeBackupMaxMib = number;
+
 /**
  * Lib - State - Runner - Get Session.
  *
@@ -1208,6 +1216,8 @@ export type Lib_State_Runner_SetRuntimeSettings_Returns = void;
 
 export type Lib_State_Runner_SetRuntimeSettings_Checked = Shared_RuntimeSettings;
 
+export type Lib_State_Runner_SetRuntimeSettings_BaseSettings = Omit<Shared_RuntimeSettings, 'volumeBackupMaxMib'>;
+
 /**
  * Lib - State - Runner - Setup Claim.
  *
@@ -1532,3 +1542,30 @@ export type Lib_State_Runner_UpdateNotificationTarget_SealedSecrets = Shared_Enc
 export type Lib_State_Runner_WantsNotification_Events = string[];
 
 export type Lib_State_Runner_WantsNotification_Returns = boolean;
+
+/**
+ * Lib - State - Backup Volume Selections.
+ *
+ * @since 1.3.0
+ */
+export type Lib_State_Runner_GetBackupVolumeSelections_Returns = Shared_BackupVolumeSelections;
+
+export type Lib_State_Runner_GetBackupVolumeSelections_Stored = string | undefined;
+
+export type Lib_State_Runner_GetBackupVolumeSelections_Parsed = z.ZodSafeParseResult<Shared_BackupVolumeSelections>;
+
+export type Lib_State_Runner_SetBackupVolumeSelections_Selections = Shared_BackupVolumeSelections;
+
+export type Lib_State_Runner_SetBackupVolumeSelections_Returns = void;
+
+export type Lib_State_Runner_NormalizeBackupVolumeSelections_Selections = Shared_BackupVolumeSelections;
+
+export type Lib_State_Runner_NormalizeBackupVolumeSelections_Returns = Shared_BackupVolumeSelections;
+
+export type Lib_State_Runner_NormalizeBackupVolumeSelections_Normalized = Shared_BackupVolumeSelections;
+
+export type Lib_State_Runner_NormalizeBackupVolumeSelections_Paths = string[];
+
+export type Lib_State_Runner_ApplyBackupImport_ImportedSettings = Shared_ExportedSettings;
+
+export type Lib_State_Runner_PreviewBackupImport_FileBackupVolumes = Shared_BackupVolumeSelections | undefined;

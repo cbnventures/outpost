@@ -1,4 +1,11 @@
-import { rmSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +16,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 
 import { Runner } from '../engine.js';
@@ -28,11 +36,61 @@ import type {
   Tests_Engine_Engine_ParsesContainerHealthLogsAndFailingStreak_Health,
   Tests_Engine_Engine_ParsesContainerHealthLogsAndFailingStreak_Inspected,
   Tests_Engine_Engine_ReadsTheExitCodeOfAStoppedContainer_Inspected,
+  Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_ArchiveFile,
+  Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_EngineModule,
+  Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_FakeRequest,
+  Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_HttpModule,
+  Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_IncomingMessage,
+  Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_TempDirectory,
+  Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_TruncatedEngine,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_ArchiveFile,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_Chunk,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_CreateWriteStream,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_DiskFullError,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_Encoding,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_EngineModule,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_FakeRequest,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_FsModule,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_FullDiskEngine,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_HttpModule,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_IncomingMessage,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_LogFile,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_OutputStream,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_TempDirectory,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_WriteCallback,
+  Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_WriteSync,
   Tests_Engine_Engine_ReportsDaemonErrorMessages_Request,
   Tests_Engine_Engine_Server,
   Tests_Engine_Engine_SocketPath,
+  Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_Address,
+  Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_ArchiveEngine,
+  Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_ArchiveFile,
+  Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_ArchiveServer,
+  Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_BytesWritten,
+  Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_Chunks,
+  Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_Downloaded,
+  Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_OversizedFile,
+  Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_TempDirectory,
+  Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_UploadedBodies,
   Tests_Engine_Engine_TreatsMissingImagesAsUndefined_Image,
   Tests_Engine_Engine_ValidatesContainerListResponses_Containers,
+  Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_Address,
+  Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_Frame,
+  Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_LogsEngine,
+  Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_LogsServer,
+  Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_RequestedPaths,
+  Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_TempDirectory,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_ArchiveFile,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_CreateWriteStream,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_EngineModule,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_FakeRequest,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_FsModule,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_HttpModule,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_IncomingMessage,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_OpenedStreams,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_OutputStream,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_OversizedEngine,
+  Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_TempDirectory,
 } from '../types/tests/engine.test.d.ts';
 
 /**
@@ -483,6 +541,514 @@ describe('engine', () => {
 
     return;
   });
+
+  it('streams container archives and enforces the size limit', async () => {
+    const tempDirectory: Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_TempDirectory = mkdtempSync(join(tmpdir(), 'outpost-archive-'));
+    const archiveFile: Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_ArchiveFile = join(tempDirectory, 'config.tar');
+    const oversizedFile: Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_OversizedFile = join(tempDirectory, 'oversized.tar');
+    const uploadedBodies: Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_UploadedBodies = [];
+    const archiveServer: Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_ArchiveServer = createServer((request, response) => {
+      if (request.method === 'GET' && request.url === '/containers/web/archive?path=%2Fconfig') {
+        response.writeHead(200, { 'Content-Type': 'application/x-tar' });
+
+        response.end(Buffer.from('tar-payload-12345'));
+
+        return;
+      }
+
+      if (request.method === 'GET' && request.url === '/containers/web/archive?path=%2Fbig') {
+        response.writeHead(200, { 'Content-Type': 'application/x-tar' });
+
+        response.write(Buffer.alloc(32, 'a'));
+
+        response.end(Buffer.alloc(32, 'b'));
+
+        return;
+      }
+
+      if (request.method === 'PUT' && request.url === '/containers/web/archive?path=%2F') {
+        const chunks: Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_Chunks = [];
+
+        request.on('data', (chunk) => {
+          chunks.push(Buffer.from(chunk));
+
+          return;
+        });
+
+        request.on('end', () => {
+          uploadedBodies.push(Buffer.concat(chunks));
+
+          response.writeHead(200);
+
+          response.end();
+
+          return;
+        });
+
+        return;
+      }
+
+      response.writeHead(404, { 'Content-Type': 'application/json' });
+
+      response.end(JSON.stringify({ message: 'No such path' }));
+
+      return;
+    });
+
+    try {
+      await new Promise((resolve) => {
+        archiveServer.listen(0, '127.0.0.1', () => {
+          resolve(undefined);
+
+          return;
+        });
+
+        return;
+      });
+
+      const address: Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_Address = archiveServer.address();
+
+      if (address === null || typeof address === 'string') {
+        throw new Error('Expected a TCP address');
+      }
+
+      const archiveEngine: Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_ArchiveEngine = new Runner(`tcp://127.0.0.1:${String(address.port)}`);
+      const bytesWritten: Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_BytesWritten = await archiveEngine.getContainerArchive('web', '/config', archiveFile, 1024);
+      const downloaded: Tests_Engine_Engine_StreamsContainerArchivesAndEnforcesTheSizeLimit_Downloaded = readFileSync(archiveFile);
+
+      expect(bytesWritten).toBe(17);
+
+      expect(downloaded.toString('utf-8')).toBe('tar-payload-12345');
+
+      await expect(archiveEngine.getContainerArchive('web', '/big', oversizedFile, 20)).rejects.toThrow('exceeded');
+
+      expect(existsSync(oversizedFile)).toBe(false);
+
+      await archiveEngine.putContainerArchive('web', '/', archiveFile);
+
+      expect(uploadedBodies).toHaveLength(1);
+
+      expect((uploadedBodies[0] !== undefined) ? uploadedBodies[0].toString('utf-8') : '').toBe('tar-payload-12345');
+
+      await expect(archiveEngine.putContainerArchive('web', '/missing', archiveFile)).rejects.toThrow('Docker Engine API returned HTTP 404: No such path');
+    } finally {
+      await new Promise((resolve) => {
+        archiveServer.close(() => {
+          resolve(undefined);
+
+          return;
+        });
+
+        return;
+      });
+
+      rmSync(tempDirectory, {
+        recursive: true,
+        force: true,
+      });
+    }
+
+    return;
+  });
+
+  it('waits for containers to stop and streams their whole logs', async () => {
+    const tempDirectory: Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_TempDirectory = mkdtempSync(join(tmpdir(), 'outpost-logs-'));
+    const requestedPaths: Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_RequestedPaths = [];
+    const stdoutFrame: Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_Frame = Buffer.concat([
+      Buffer.from([
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        12,
+      ]),
+      Buffer.from('booting app\n'),
+    ]);
+    const stderrFrame: Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_Frame = Buffer.concat([
+      Buffer.from([
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        14,
+      ]),
+      Buffer.from('migration bad\n'),
+    ]);
+    const logsServer: Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_LogsServer = createServer((request, response) => {
+      requestedPaths.push(`${request.method ?? ''} ${request.url ?? ''}`);
+
+      if (request.method === 'POST' && request.url === '/containers/helper/wait?condition=removed') {
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+
+        response.end(JSON.stringify({
+          StatusCode: 3,
+          Error: null,
+        }));
+
+        return;
+      }
+
+      if (request.method === 'GET' && request.url === '/containers/web/logs?stdout=true&stderr=true&timestamps=true&until=1793000000') {
+        response.writeHead(200, { 'Content-Type': 'application/vnd.docker.multiplexed-stream' });
+
+        response.write(stdoutFrame.subarray(0, 5));
+
+        response.write(Buffer.concat([
+          stdoutFrame.subarray(5),
+          stderrFrame.subarray(0, 10),
+        ]));
+
+        response.end(stderrFrame.subarray(10));
+
+        return;
+      }
+
+      if (request.method === 'GET' && request.url === '/containers/tty/logs?stdout=true&stderr=true&timestamps=true&until=1793000000') {
+        response.writeHead(200, { 'Content-Type': 'application/vnd.docker.raw-stream' });
+
+        response.end('plain terminal output\n');
+
+        return;
+      }
+
+      if (request.method === 'GET' && request.url === '/containers/noisy/logs?stdout=true&stderr=true&timestamps=true&until=1793000000') {
+        response.writeHead(200, { 'Content-Type': 'application/vnd.docker.raw-stream' });
+
+        response.write(Buffer.alloc(32, 'a'));
+
+        response.end(Buffer.alloc(32, 'b'));
+
+        return;
+      }
+
+      response.writeHead(501, { 'Content-Type': 'application/json' });
+
+      response.end(JSON.stringify({ message: 'configured logging driver does not support reading' }));
+
+      return;
+    });
+
+    try {
+      await new Promise((resolve) => {
+        logsServer.listen(0, '127.0.0.1', () => {
+          resolve(undefined);
+
+          return;
+        });
+
+        return;
+      });
+
+      const address: Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_Address = logsServer.address();
+
+      if (address === null || typeof address === 'string') {
+        throw new Error('Expected a TCP address');
+      }
+
+      const logsEngine: Tests_Engine_Engine_WaitsForContainersToStopAndStreamsTheirWholeLogs_LogsEngine = new Runner(`tcp://127.0.0.1:${String(address.port)}`);
+
+      expect(await logsEngine.waitContainer('helper', 'removed')).toBe(3);
+
+      expect(await logsEngine.streamContainerLogs('web', join(tempDirectory, 'web.log'), 1024, 1793000000)).toStrictEqual({
+        totalBytes: 26,
+        omittedBytes: 0,
+      });
+
+      expect(readFileSync(join(tempDirectory, 'web.log'), 'utf-8')).toBe([
+        'booting app',
+        'migration bad',
+        '',
+      ].join('\n'));
+
+      expect(await logsEngine.streamContainerLogs('tty', join(tempDirectory, 'tty.log'), 1024, 1793000000)).toStrictEqual({
+        totalBytes: 22,
+        omittedBytes: 0,
+      });
+
+      expect(readFileSync(join(tempDirectory, 'tty.log'), 'utf-8')).toBe('plain terminal output\n');
+
+      expect(await logsEngine.streamContainerLogs('noisy', join(tempDirectory, 'noisy.log'), 20, 1793000000)).toStrictEqual({
+        totalBytes: 64,
+        omittedBytes: 44,
+      });
+
+      expect(readFileSync(join(tempDirectory, 'noisy.log'), 'utf-8')).toBe([
+        'a'.repeat(10),
+        '… 44 bytes omitted …',
+        'b'.repeat(10),
+      ].join('\n'));
+
+      await expect(logsEngine.streamContainerLogs('journal', join(tempDirectory, 'journal.log'), 1024, 1793000000)).rejects.toThrow('Docker Engine API returned HTTP 501: configured logging driver does not support reading');
+
+      expect(readdirSync(tempDirectory).sort()).toStrictEqual([
+        'noisy.log',
+        'tty.log',
+        'web.log',
+      ]);
+
+      expect(requestedPaths[0]).toBe('POST /containers/helper/wait?condition=removed');
+    } finally {
+      rmSync(tempDirectory, {
+        recursive: true,
+        force: true,
+      });
+
+      await new Promise((resolve) => {
+        logsServer.close(() => {
+          resolve(undefined);
+
+          return;
+        });
+
+        return;
+      });
+    }
+
+    return;
+  });
+
+  it('rejects and removes the partial archive when the stream closes before it completes', async () => {
+    const tempDirectory: Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_TempDirectory = mkdtempSync(join(tmpdir(), 'outpost-archive-'));
+    const archiveFile: Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_ArchiveFile = join(tempDirectory, 'truncated.tar');
+
+    // A dropped daemon connection that closes the response without an error event.
+    const fakeRequest: Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_FakeRequest = (_options, callback) => {
+      return Object.assign(new EventEmitter(), {
+        destroy: () => undefined,
+        end: () => {
+          const incomingMessage: Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_IncomingMessage = Object.assign(new EventEmitter(), {
+            statusCode: 200,
+            complete: false,
+            destroy: () => undefined,
+            pause: () => undefined,
+            resume: () => undefined,
+          });
+
+          callback(incomingMessage);
+
+          setTimeout(() => {
+            incomingMessage.emit('data', Buffer.from('partial-tar'));
+
+            incomingMessage.emit('close');
+
+            return;
+          }, 20);
+
+          return;
+        },
+      });
+    };
+
+    vi.resetModules();
+
+    vi.doMock('node:http', async (importOriginal) => ({
+      ...(await importOriginal<Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_HttpModule>()),
+      request: fakeRequest,
+    }));
+
+    try {
+      const engineModule: Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_EngineModule = await import('../engine.js');
+      const truncatedEngine: Tests_Engine_Engine_RejectsAndRemovesThePartialArchiveWhenTheStreamClosesBeforeItCompletes_TruncatedEngine = new engineModule['Runner']('tcp://127.0.0.1:2375');
+
+      await expect(truncatedEngine.getContainerArchive('web', '/config', archiveFile, 1024)).rejects.toThrow('Docker closed the connection before the archive for "/config" finished downloading');
+
+      expect(existsSync(archiveFile)).toBe(false);
+    } finally {
+      vi.doUnmock('node:http');
+
+      vi.resetModules();
+
+      rmSync(tempDirectory, {
+        recursive: true,
+        force: true,
+      });
+    }
+
+    return;
+  }, 2000);
+
+  it('waits for the archive file to close before rejecting an oversized first chunk', async () => {
+    const tempDirectory: Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_TempDirectory = mkdtempSync(join(tmpdir(), 'outpost-archive-'));
+    const archiveFile: Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_ArchiveFile = join(tempDirectory, 'oversized.tar');
+    const openedStreams: Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_OpenedStreams = [];
+
+    // The oversized chunk arrives in the same tick as the response, while the file is still opening.
+    const fakeRequest: Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_FakeRequest = (_options, callback) => {
+      return Object.assign(new EventEmitter(), {
+        destroy: () => undefined,
+        end: () => {
+          const incomingMessage: Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_IncomingMessage = Object.assign(new EventEmitter(), {
+            statusCode: 200,
+            complete: false,
+            destroy: () => undefined,
+            pause: () => undefined,
+            resume: () => undefined,
+          });
+
+          callback(incomingMessage);
+
+          incomingMessage.emit('data', Buffer.alloc(64, 'a'));
+
+          return;
+        },
+      });
+    };
+
+    vi.resetModules();
+
+    vi.doMock('node:fs', async (importOriginal) => {
+      const fsModule: Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_FsModule = await importOriginal<Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_FsModule>();
+
+      const trackedCreateWriteStream: Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_CreateWriteStream = (path, options) => {
+        const outputStream: Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_OutputStream = fsModule.createWriteStream(path, options);
+
+        openedStreams.push(outputStream);
+
+        return outputStream;
+      };
+
+      return {
+        ...fsModule,
+        createWriteStream: trackedCreateWriteStream,
+      };
+    });
+
+    vi.doMock('node:http', async (importOriginal) => ({
+      ...(await importOriginal<Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_HttpModule>()),
+      request: fakeRequest,
+    }));
+
+    try {
+      const engineModule: Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_EngineModule = await import('../engine.js');
+      const oversizedEngine: Tests_Engine_Engine_WaitsForTheArchiveFileToCloseBeforeRejectingAnOversizedFirstChunk_OversizedEngine = new engineModule['Runner']('tcp://127.0.0.1:2375');
+
+      await expect(oversizedEngine.getContainerArchive('web', '/big', archiveFile, 20)).rejects.toThrow('exceeded');
+
+      expect(openedStreams).toHaveLength(1);
+
+      expect((openedStreams[0] !== undefined) ? openedStreams[0].closed : false).toBe(true);
+
+      expect(existsSync(archiveFile)).toBe(false);
+    } finally {
+      vi.doUnmock('node:fs');
+
+      vi.doUnmock('node:http');
+
+      vi.resetModules();
+
+      rmSync(tempDirectory, {
+        recursive: true,
+        force: true,
+      });
+    }
+
+    return;
+  }, 2000);
+
+  it('reports a full disk in plain words and removes the partial archive and log', async () => {
+    const tempDirectory: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_TempDirectory = mkdtempSync(join(tmpdir(), 'outpost-full-disk-'));
+    const archiveFile: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_ArchiveFile = join(tempDirectory, 'volume-0.tar');
+    const logFile: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_LogFile = join(tempDirectory, 'container.log');
+    const diskFullError: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_DiskFullError = Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+
+    // Docker sends one chunk and keeps the connection open, so only the full disk can end the download.
+    const fakeRequest: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_FakeRequest = (_options, callback) => {
+      return Object.assign(new EventEmitter(), {
+        destroy: () => undefined,
+        end: () => {
+          const incomingMessage: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_IncomingMessage = Object.assign(new EventEmitter(), {
+            statusCode: 200,
+            complete: false,
+            destroy: () => undefined,
+            pause: () => undefined,
+            resume: () => undefined,
+          });
+
+          callback(incomingMessage);
+
+          setTimeout(() => {
+            incomingMessage.emit('data', Buffer.from('booting app\n'));
+
+            return;
+          }, 10);
+
+          return;
+        },
+      });
+    };
+
+    vi.resetModules();
+
+    vi.doMock('node:fs', async (importOriginal) => {
+      const fsModule: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_FsModule = await importOriginal<Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_FsModule>();
+
+      const fullCreateWriteStream: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_CreateWriteStream = (path, options) => {
+        const outputStream: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_OutputStream = fsModule.createWriteStream(path, options);
+
+        for (const method of [
+          '_write',
+          '_writev',
+        ]) {
+          Reflect.set(outputStream, method, (_chunk: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_Chunk, _encoding: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_Encoding, writeCallback: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_WriteCallback) => {
+            writeCallback(diskFullError);
+
+            return;
+          });
+        }
+
+        return outputStream;
+      };
+
+      const fullWriteSync: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_WriteSync = () => {
+        if (diskFullError['code'] === 'ENOSPC') {
+          throw diskFullError;
+        }
+
+        return 0;
+      };
+
+      return {
+        ...fsModule,
+        createWriteStream: fullCreateWriteStream,
+        writeSync: fullWriteSync,
+      };
+    });
+
+    vi.doMock('node:http', async (importOriginal) => ({
+      ...(await importOriginal<Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_HttpModule>()),
+      request: fakeRequest,
+    }));
+
+    try {
+      const engineModule: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_EngineModule = await import('../engine.js');
+      const fullDiskEngine: Tests_Engine_Engine_ReportsAFullDiskInPlainWordsAndRemovesThePartialArchiveAndLog_FullDiskEngine = new engineModule['Runner']('tcp://127.0.0.1:2375');
+
+      await expect(fullDiskEngine.getContainerArchive('web', '/config', archiveFile, 1024)).rejects.toThrow(`The disk ran out of space while writing ${archiveFile}`);
+
+      await expect(fullDiskEngine.streamContainerLogs('web', logFile, 1024, 1793000000)).rejects.toThrow(`The disk ran out of space while writing ${logFile}`);
+
+      expect(readdirSync(tempDirectory)).toStrictEqual([]);
+    } finally {
+      vi.doUnmock('node:fs');
+
+      vi.doUnmock('node:http');
+
+      vi.resetModules();
+
+      rmSync(tempDirectory, {
+        recursive: true,
+        force: true,
+      });
+    }
+
+    return;
+  }, 2000);
 
   return;
 });

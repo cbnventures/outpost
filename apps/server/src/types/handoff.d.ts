@@ -44,6 +44,10 @@ export type Handoff_Pending_StartedAt = string;
 
 export type Handoff_Pending_Trigger = Shared_CheckTrigger;
 
+export type Handoff_Pending_VolumeBackupMaxMib = number | undefined;
+
+export type Handoff_Pending_BackupVolumes = string[] | undefined;
+
 export type Handoff_Pending = {
   containerId: Handoff_Pending_ContainerId;
   containerName: Handoff_Pending_ContainerName;
@@ -56,6 +60,8 @@ export type Handoff_Pending = {
   results: Handoff_Pending_Results;
   startedAt: Handoff_Pending_StartedAt;
   trigger: Handoff_Pending_Trigger;
+  volumeBackupMaxMib?: Handoff_Pending_VolumeBackupMaxMib;
+  backupVolumes?: Handoff_Pending_BackupVolumes;
 };
 
 export type Handoff_File_Version = 1;

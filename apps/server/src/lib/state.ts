@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { normalizeRegistryHost } from 'outpost-package-registry';
+import { normalizeMountPath } from 'outpost-package-updater';
 
 import { encryptionKeyPattern } from '../regex.js';
 import {
@@ -36,6 +37,7 @@ import {
 } from './auth.js';
 import { logError, logInfo, logWarn } from './logger.js';
 import {
+  backupVolumeSelections,
   legacyAccountFile,
   personalAccessTokenScope,
   runtimeSettings,
@@ -61,6 +63,7 @@ import type {
   Lib_State_Runner_ApplyBackupImport_ExistingTarget,
   Lib_State_Runner_ApplyBackupImport_Id,
   Lib_State_Runner_ApplyBackupImport_ImportedSections,
+  Lib_State_Runner_ApplyBackupImport_ImportedSettings,
   Lib_State_Runner_ApplyBackupImport_Now,
   Lib_State_Runner_ApplyBackupImport_Preview,
   Lib_State_Runner_ApplyBackupImport_RegistryIds,
@@ -227,6 +230,9 @@ import type {
   Lib_State_Runner_GetAdministratorSecurity_Passkeys,
   Lib_State_Runner_GetAdministratorSecurity_RecoveryCodeRow,
   Lib_State_Runner_GetAdministratorSecurity_Returns,
+  Lib_State_Runner_GetBackupVolumeSelections_Parsed,
+  Lib_State_Runner_GetBackupVolumeSelections_Returns,
+  Lib_State_Runner_GetBackupVolumeSelections_Stored,
   Lib_State_Runner_GetDebugLogging_Returns,
   Lib_State_Runner_GetKeyReplacement_Returns,
   Lib_State_Runner_GetMetadata_Key,
@@ -251,8 +257,11 @@ import type {
   Lib_State_Runner_GetRemovedSecrets_Rows,
   Lib_State_Runner_GetRuntimeSettings_Defaults,
   Lib_State_Runner_GetRuntimeSettings_ParsedDefaults,
+  Lib_State_Runner_GetRuntimeSettings_ParsedStored,
   Lib_State_Runner_GetRuntimeSettings_Returns,
   Lib_State_Runner_GetRuntimeSettings_Stored,
+  Lib_State_Runner_GetRuntimeSettings_StoredBackupLimit,
+  Lib_State_Runner_GetRuntimeSettings_VolumeBackupMaxMib,
   Lib_State_Runner_GetSession_Now,
   Lib_State_Runner_GetSession_Returns,
   Lib_State_Runner_GetSession_Row,
@@ -307,6 +316,10 @@ import type {
   Lib_State_Runner_KeyReplacement,
   Lib_State_Runner_KeyWasMissing,
   Lib_State_Runner_LegacyAccountPath,
+  Lib_State_Runner_NormalizeBackupVolumeSelections_Normalized,
+  Lib_State_Runner_NormalizeBackupVolumeSelections_Paths,
+  Lib_State_Runner_NormalizeBackupVolumeSelections_Returns,
+  Lib_State_Runner_NormalizeBackupVolumeSelections_Selections,
   Lib_State_Runner_Now,
   Lib_State_Runner_OpenNotificationSecrets_Returns,
   Lib_State_Runner_OpenNotificationSecrets_Target,
@@ -315,6 +328,7 @@ import type {
   Lib_State_Runner_PrepareSetupClaim_Returns,
   Lib_State_Runner_PreviewBackupImport_CurrentSettings,
   Lib_State_Runner_PreviewBackupImport_Document,
+  Lib_State_Runner_PreviewBackupImport_FileBackupVolumes,
   Lib_State_Runner_PreviewBackupImport_FileRegistries,
   Lib_State_Runner_PreviewBackupImport_FileTargets,
   Lib_State_Runner_PreviewBackupImport_FileTokens,
@@ -373,11 +387,14 @@ import type {
   Lib_State_Runner_SealNotificationSecrets_Secrets,
   Lib_State_Runner_SessionDurationMilliseconds,
   Lib_State_Runner_SessionSeenIntervalMilliseconds,
+  Lib_State_Runner_SetBackupVolumeSelections_Returns,
+  Lib_State_Runner_SetBackupVolumeSelections_Selections,
   Lib_State_Runner_SetDebugLogging_Enabled,
   Lib_State_Runner_SetDebugLogging_Returns,
   Lib_State_Runner_SetMetadata_Key,
   Lib_State_Runner_SetMetadata_Returns,
   Lib_State_Runner_SetMetadata_Value,
+  Lib_State_Runner_SetRuntimeSettings_BaseSettings,
   Lib_State_Runner_SetRuntimeSettings_Checked,
   Lib_State_Runner_SetRuntimeSettings_Returns,
   Lib_State_Runner_SetRuntimeSettings_Settings,
@@ -775,7 +792,16 @@ export class Runner {
      */
     const apply: Lib_State_Runner_ApplyBackupImport_Apply = () => {
       if (document['settings'] !== undefined) {
-        this.setMetadata('runtime_settings', JSON.stringify(document['settings']));
+        const importedSettings: Lib_State_Runner_ApplyBackupImport_ImportedSettings = { ...document['settings'] };
+
+        Reflect.deleteProperty(importedSettings, 'backupVolumes');
+
+        this.setRuntimeSettings(importedSettings);
+
+        // A file from a release without the Backup volumes setting leaves the current choices alone.
+        if (document['settings']['backupVolumes'] !== undefined) {
+          this.setBackupVolumeSelections(document['settings']['backupVolumes']);
+        }
       }
 
       if (document['registries'] !== undefined) {
@@ -1127,7 +1153,10 @@ export class Runner {
     };
 
     if (sections['settings'] === true) {
-      Reflect.set(document, 'settings', { ...settings });
+      Reflect.set(document, 'settings', {
+        ...settings,
+        backupVolumes: this.getBackupVolumeSelections(),
+      });
     }
 
     if (sections['registries'] === true) {
@@ -1764,6 +1793,33 @@ export class Runner {
   }
 
   /**
+   * Lib - State - Get Backup Volume Selections.
+   *
+   * Reads the Backup volumes setting: each container name with the paths
+   * chosen for it on the Containers page. A missing or damaged value reads
+   * as nothing chosen.
+   *
+   * @returns {Lib_State_Runner_GetBackupVolumeSelections_Returns}
+   *
+   * @since 1.3.0
+   */
+  public getBackupVolumeSelections(): Lib_State_Runner_GetBackupVolumeSelections_Returns {
+    const stored: Lib_State_Runner_GetBackupVolumeSelections_Stored = this.getMetadata('backup_volume_selections');
+
+    if (stored === undefined) {
+      return {};
+    }
+
+    try {
+      const parsed: Lib_State_Runner_GetBackupVolumeSelections_Parsed = backupVolumeSelections.safeParse(JSON.parse(stored));
+
+      return (parsed['success'] === true) ? Runner.normalizeBackupVolumeSelections(parsed['data']) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /**
    * Lib - State - Get Debug Logging.
    *
    * Reads whether Debug logging is on, which is off until someone turns it on.
@@ -2025,7 +2081,14 @@ export class Runner {
       return parsedDefaults;
     }
 
-    return runtimeSettings.parse(JSON.parse(stored));
+    const storedBackupLimit: Lib_State_Runner_GetRuntimeSettings_StoredBackupLimit = this.getMetadata('volume_backup_max_mib');
+    const parsedStored: Lib_State_Runner_GetRuntimeSettings_ParsedStored = JSON.parse(stored) as Lib_State_Runner_GetRuntimeSettings_ParsedStored;
+    const volumeBackupMaxMib: Lib_State_Runner_GetRuntimeSettings_VolumeBackupMaxMib = (storedBackupLimit !== undefined) ? Number(storedBackupLimit) : defaults['volumeBackupMaxMib'];
+
+    return runtimeSettings.parse({
+      ...parsedStored,
+      volumeBackupMaxMib,
+    });
   }
 
   /**
@@ -2362,13 +2425,16 @@ export class Runner {
       'stopTimeoutSeconds',
       'healthTimeoutSeconds',
       'settleSeconds',
+      'volumeBackupMaxMib',
     ];
-    const settingsChanged: Lib_State_Runner_PreviewBackupImport_SettingsChanged = (document['settings'] === undefined) ? 0 : settingKeys.filter((key) => document['settings'] !== undefined && document['settings'][key] !== currentSettings[key]).length;
+    const fileBackupVolumes: Lib_State_Runner_PreviewBackupImport_FileBackupVolumes = (document['settings'] === undefined || document['settings']['backupVolumes'] === undefined) ? undefined : Runner.normalizeBackupVolumeSelections(document['settings']['backupVolumes']);
+    const backupVolumesChanged: Lib_State_Runner_PreviewBackupImport_SettingsChanged = (fileBackupVolumes !== undefined && JSON.stringify(fileBackupVolumes) !== JSON.stringify(this.getBackupVolumeSelections())) ? 1 : 0;
+    const settingsChanged: Lib_State_Runner_PreviewBackupImport_SettingsChanged = (document['settings'] === undefined) ? 0 : settingKeys.filter((key) => document['settings'] !== undefined && document['settings'][key] !== currentSettings[key]).length + backupVolumesChanged;
     const sections: Lib_State_Runner_PreviewBackupImport_Sections = [];
 
     if (document['settings'] !== undefined) {
       sections.push({
-        file: '8 settings',
+        file: '9 settings',
         here: 'Current settings',
         id: 'settings',
         label: 'Settings',
@@ -2417,6 +2483,7 @@ export class Runner {
 
     return {
       appVersion: document['appVersion'],
+      backupVolumes: this.getBackupVolumeSelections(),
       exportedAt: document['exportedAt'],
       sections,
       summary: {
@@ -2669,6 +2736,24 @@ export class Runner {
   }
 
   /**
+   * Lib - State - Set Backup Volume Selections.
+   *
+   * Replaces the whole Backup volumes setting, as an import does. It is kept
+   * in its own metadata key, so an older release that rolls back ignores it.
+   *
+   * @param {Lib_State_Runner_SetBackupVolumeSelections_Selections} selections - Selections.
+   *
+   * @returns {Lib_State_Runner_SetBackupVolumeSelections_Returns}
+   *
+   * @since 1.3.0
+   */
+  public setBackupVolumeSelections(selections: Lib_State_Runner_SetBackupVolumeSelections_Selections): Lib_State_Runner_SetBackupVolumeSelections_Returns {
+    this.setMetadata('backup_volume_selections', JSON.stringify(Runner.normalizeBackupVolumeSelections(backupVolumeSelections.parse(selections))));
+
+    return;
+  }
+
+  /**
    * Lib - State - Set Debug Logging.
    *
    * Saves whether Debug logging is on.
@@ -2700,8 +2785,21 @@ export class Runner {
    */
   public setRuntimeSettings(settings: Lib_State_Runner_SetRuntimeSettings_Settings): Lib_State_Runner_SetRuntimeSettings_Returns {
     const checked: Lib_State_Runner_SetRuntimeSettings_Checked = runtimeSettings.parse(settings);
+    const baseSettings: Lib_State_Runner_SetRuntimeSettings_BaseSettings = {
+      schedule: checked['schedule'],
+      runOnStart: checked['runOnStart'],
+      labelMode: checked['labelMode'],
+      monitorOnly: checked['monitorOnly'],
+      cleanup: checked['cleanup'],
+      stopTimeoutSeconds: checked['stopTimeoutSeconds'],
+      healthTimeoutSeconds: checked['healthTimeoutSeconds'],
+      settleSeconds: checked['settleSeconds'],
+    };
 
-    this.setMetadata('runtime_settings', JSON.stringify(checked));
+    // Keep runtime_settings at its 1.0 shape so a rolled-back older release can still parse it.
+    this.setMetadata('runtime_settings', JSON.stringify(baseSettings));
+
+    this.setMetadata('volume_backup_max_mib', String(checked['volumeBackupMaxMib']));
 
     return;
   }
@@ -3568,6 +3666,34 @@ export class Runner {
     }
 
     return encryptCredential(JSON.stringify(secrets), this.#encryptionKey);
+  }
+
+  /**
+   * Lib - State - Normalize Backup Volume Selections.
+   *
+   * Sorts container names and paths, strips trailing slashes, drops repeats,
+   * and leaves out containers with nothing chosen.
+   *
+   * @param {Lib_State_Runner_NormalizeBackupVolumeSelections_Selections} selections - Selections.
+   *
+   * @private
+   *
+   * @returns {Lib_State_Runner_NormalizeBackupVolumeSelections_Returns}
+   *
+   * @since 1.3.0
+   */
+  private static normalizeBackupVolumeSelections(selections: Lib_State_Runner_NormalizeBackupVolumeSelections_Selections): Lib_State_Runner_NormalizeBackupVolumeSelections_Returns {
+    const normalized: Lib_State_Runner_NormalizeBackupVolumeSelections_Normalized = {};
+
+    for (const containerName of Object.keys(selections).sort()) {
+      const paths: Lib_State_Runner_NormalizeBackupVolumeSelections_Paths = [...new Set((selections[containerName] ?? []).map((path) => normalizeMountPath(path)))].sort();
+
+      if (paths.length > 0) {
+        Reflect.set(normalized, containerName, paths);
+      }
+    }
+
+    return normalized;
   }
 
   /**

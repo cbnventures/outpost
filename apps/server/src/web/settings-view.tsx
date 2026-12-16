@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -13,6 +14,7 @@ import { Button } from '@/web/primitives.tsx';
 import { RegistriesSection } from '@/web/registries-section.tsx';
 import { SchedulePicker } from '@/web/schedule-picker.tsx';
 import { showToast } from '@/web/toast.ts';
+import { VolumeBackupLimitRow } from '@/web/volume-backup-limit-row.tsx';
 
 import type { Web_Components_SettingsView_Props } from '@/types/web/components.d.ts';
 import type {
@@ -29,6 +31,8 @@ import type {
   Web_SettingsView_SettingsView_Discard,
   Web_SettingsView_SettingsView_Discard_Returns,
   Web_SettingsView_SettingsView_Error,
+  Web_SettingsView_SettingsView_FormRef,
+  Web_SettingsView_SettingsView_InvalidField,
   Web_SettingsView_SettingsView_LabelValue,
   Web_SettingsView_SettingsView_OnImported,
   Web_SettingsView_SettingsView_OnSave,
@@ -137,11 +141,24 @@ export const SettingsView = (props: Web_Components_SettingsView_Props): Web_Sett
   const configurationRevision: Web_SettingsView_SettingsView_ConfigurationRevision = configurationRevisionState[0];
   const setConfigurationRevision: Web_SettingsView_SettingsView_SetConfigurationRevision = configurationRevisionState[1];
 
+  const formRef: Web_SettingsView_SettingsView_FormRef = useRef<HTMLFormElement | null>(null);
+
   useEffect(() => {
     setValues((settings === null) ? null : settings['runtime']);
 
     return;
   }, [settings]);
+
+  // After a refused save, focus moves to the first refused field, whose error is read with it.
+  useEffect(() => {
+    const invalidField: Web_SettingsView_SettingsView_InvalidField = (saveError === null || formRef.current === null) ? null : formRef.current.querySelector<HTMLElement>('[aria-invalid="true"]');
+
+    if (invalidField !== null) {
+      invalidField.focus();
+    }
+
+    return;
+  }, [saveError]);
 
   /**
    * Settings View - Change Value.
@@ -219,6 +236,7 @@ export const SettingsView = (props: Web_Components_SettingsView_Props): Web_Sett
         'schedule',
         'settleSeconds',
         'stopTimeoutSeconds',
+        'volumeBackupMaxMib',
       ], 'The settings could not be saved.');
 
       setSaveError(caughtError);
@@ -294,7 +312,7 @@ export const SettingsView = (props: Web_Components_SettingsView_Props): Web_Sett
         <p>Update behavior is stored in Outpost and applies without restarting the container.</p>
       </div>
 
-      <form noValidate onSubmit={submit}>
+      <form noValidate onSubmit={submit} ref={formRef}>
         <div className="panel settings-panel">
           <section className="form-section">
             <div className="form-section-head">
@@ -343,6 +361,11 @@ export const SettingsView = (props: Web_Components_SettingsView_Props): Web_Sett
               </div>
               {switchRow('monitorOnly')}
               {switchRow('cleanup')}
+              <VolumeBackupLimitRow
+                issue={issueFor(saveError, 'volumeBackupMaxMib')}
+                onChange={(value) => changeValue('volumeBackupMaxMib', value)}
+                value={values['volumeBackupMaxMib']}
+              />
             </div>
           </section>
 

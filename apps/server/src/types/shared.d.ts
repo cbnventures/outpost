@@ -232,6 +232,8 @@ export type Shared_RuntimeSettings_HealthTimeoutSeconds = number;
 
 export type Shared_RuntimeSettings_SettleSeconds = number;
 
+export type Shared_RuntimeSettings_VolumeBackupMaxMib = number;
+
 export type Shared_RuntimeSettings = {
   schedule: Shared_RuntimeSettings_Schedule;
   runOnStart: Shared_RuntimeSettings_RunOnStart;
@@ -241,6 +243,31 @@ export type Shared_RuntimeSettings = {
   stopTimeoutSeconds: Shared_RuntimeSettings_StopTimeoutSeconds;
   healthTimeoutSeconds: Shared_RuntimeSettings_HealthTimeoutSeconds;
   settleSeconds: Shared_RuntimeSettings_SettleSeconds;
+  volumeBackupMaxMib: Shared_RuntimeSettings_VolumeBackupMaxMib;
+};
+
+/**
+ * Shared - Backup Volume Selections.
+ *
+ * The Backup volumes setting from the Containers page: each container name
+ * mapped to the volume paths chosen for it.
+ *
+ * @since 1.3.0
+ */
+export type Shared_BackupVolumeSelections = Record<string, string[]>;
+
+/**
+ * Shared - Exported Settings.
+ *
+ * The settings section of an export: the Settings page values plus the
+ * Backup volumes setting, which a file from an older release doesn't have.
+ *
+ * @since 1.3.0
+ */
+export type Shared_ExportedSettings_BackupVolumes = Shared_BackupVolumeSelections | undefined;
+
+export type Shared_ExportedSettings = Shared_RuntimeSettings & {
+  backupVolumes?: Shared_ExportedSettings_BackupVolumes;
 };
 
 /**
