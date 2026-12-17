@@ -1,5 +1,10 @@
 # outpost-app-server
 
+## 1.3.1 - 2026-12-17
+
+### UPDATED
+- Nova and Docusaurus preset to 0.66.0.
+
 ## 1.3.0 - 2026-12-16
 
 ### UPDATED
