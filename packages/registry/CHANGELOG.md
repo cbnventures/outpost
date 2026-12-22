@@ -1,5 +1,9 @@
 # outpost-package-registry
 
+## 1.3.2 - 2026-12-22
+
+No changes.
+
 ## 1.3.1 - 2026-12-17
 
 No changes.

@@ -1,5 +1,10 @@
 # outpost-app-server
 
+## 1.3.2 - 2026-12-22
+
+### UPDATED
+- Nova and Docusaurus preset to 0.70.0, adding Gemini agent conventions, test coverage checks, and a Website Privacy Addendum on the documentation site.
+
 ## 1.3.1 - 2026-12-17
 
 ### UPDATED

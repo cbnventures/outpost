@@ -1,6 +1,6 @@
 {
   "name": "outpost-package-registry",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "license": "MIT",
   "exports": {
     ".": {
@@ -16,7 +16,6 @@
     "check:types-source": "nova utility type-check --project tsconfig.source.json",
     "check:types-config": "nova utility type-check --project tsconfig.config.json",
     "check:types-tests": "nova utility type-check --project tsconfig.tests.json",
-    "check:test": "vitest run",
     "check:coverage": "vitest run --coverage",
     "build": "nova utility run-scripts --sequential --node-env production \"build:*\"",
     "build:reset": "shx rm -rf ./build",
@@ -32,7 +31,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@cbnventures/nova": "0.66.0",
+    "@cbnventures/nova": "0.70.0",
     "@types/node": "24.9.1",
     "@vitest/coverage-v8": "4.1.12",
     "eslint": "9.39.5",

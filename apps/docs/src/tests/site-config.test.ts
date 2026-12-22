@@ -18,6 +18,11 @@ describe('CookieGate', () => {
         cookieGate: {
           endpoint: 'https://crumbs.cbnventures.io',
           bannerId: 'outpost',
+          privacyPolicy: {
+            path: 'src/pages/website-privacy.mdx',
+            title: 'Website Privacy Addendum',
+            lastUpdated: '2026-12-22',
+          },
         },
         analytics: {
           googleAnalytics: {
