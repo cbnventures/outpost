@@ -1,5 +1,4 @@
-// eslint-disable-next-line n/no-unsupported-features/node-builtins -- The image's Node.js release ships node:sqlite, but the rule still marks it experimental.
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from 'better-sqlite3';
 
 import type { Runner as State } from '../../../lib/state.js';
 import type {
@@ -20,4 +19,4 @@ export type Tests_Lib_BackupStateTest_Result = Lib_Backup_ImportResult;
 export type Tests_Lib_BackupStateTest_Serialized = string;
 export type Tests_Lib_BackupStateTest_CreatedToken = Lib_State_Runner_CreateToken_Returns;
 export type Tests_Lib_BackupStateTest_SetupClaim = Lib_State_Runner_PrepareSetupClaim_Returns;
-export type Tests_Lib_BackupStateTest_Database = DatabaseSync;
+export type Tests_Lib_BackupStateTest_Database = Database;

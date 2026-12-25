@@ -22,7 +22,7 @@ keep this guide comment under any section that has no content yet instead of wri
 - **Project name:** Outpost
 - **Description:** A modern Watchtower replacement that updates Docker containers and rolls back failed starts.
 - **Primary languages:** TypeScript
-- **Frameworks / runtimes:** Node.js (Express API, croner scheduler, `node:sqlite`), React and Vite dashboard, s6-overlay on a Debian slim image (base images pinned in `packages/docker/manifest.json`), Docusaurus documentation
+- **Frameworks / runtimes:** Node.js (Express API, croner scheduler, `better-sqlite3`), React and Vite dashboard, s6-overlay on a Debian slim image (base images pinned in `packages/docker/manifest.json`), Docusaurus documentation
 
 ### Repository URL
 

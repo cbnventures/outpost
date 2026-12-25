@@ -1,6 +1,4 @@
-// eslint-disable-next-line n/no-unsupported-features/node-builtins -- The image's Node.js release ships node:sqlite, but the rule still marks it experimental.
-import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-
+import type { Database } from 'better-sqlite3';
 import type { MockInstance } from 'vitest';
 
 import type { Runner as State } from '../../../lib/state.js';
@@ -13,6 +11,7 @@ import type {
   Lib_State_Runner_CreateToken_Returns,
   Lib_State_Runner_EnableTotp_Returns,
   Lib_State_Runner_GetAdministrator_Returns,
+  Lib_State_Runner_GetPasskey_Returns,
   Lib_State_Runner_PrepareSetupClaim_Returns,
 } from '../../lib/state.d.ts';
 import type { Shared_RuntimeSettings } from '../../shared.d.ts';
@@ -246,7 +245,7 @@ export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDataba
 
 export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Administrator = Lib_State_Runner_GetAdministrator_Returns;
 
-export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Database = DatabaseSync;
+export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Database = Database;
 
 export type Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Reopened = State;
 
@@ -342,9 +341,9 @@ export type Tests_Lib_State_SignInState_RecordsWhenAndFromWhereASessionWasLastSe
 
 export type Tests_Lib_State_SignInState_RecordsWhenAndFromWhereASessionWasLastSeen_Session = Lib_State_Runner_CreateSession_Returns;
 
-export type Tests_Lib_State_SignInState_RecordsWhenAndFromWhereASessionWasLastSeen_Database = DatabaseSync;
+export type Tests_Lib_State_SignInState_RecordsWhenAndFromWhereASessionWasLastSeen_Database = Database;
 
-export type Tests_Lib_State_SignInState_RecordsWhenAndFromWhereASessionWasLastSeen_SessionRow = Record<string, SQLOutputValue> | undefined;
+export type Tests_Lib_State_SignInState_RecordsWhenAndFromWhereASessionWasLastSeen_SessionRow = unknown;
 
 /**
  * Tests - Lib - State - Sign In State - Stores Passkeys With Their Hostname And Uses Each Ceremony Once.
@@ -371,6 +370,42 @@ export type Tests_Lib_State_SignInState_TurnsTheAuthenticatorOnWithSingleUseReco
 export type Tests_Lib_State_SignInState_TurnsTheAuthenticatorOnWithSingleUseRecoveryCodesAndRejectsReplay_RecoveryCodes = Lib_State_Runner_EnableTotp_Returns;
 
 /**
+ * Tests - Lib - State - SQLite Storage - Keeps WAL Mode, Binary Passkey Keys, Foreign Keys, And Clean Close.
+ *
+ * @since 1.3.3
+ */
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_State = State;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Administrator = Lib_State_Runner_GetAdministrator_Returns;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PublicKey = Uint8Array<ArrayBuffer>;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_CreatedToken = Lib_State_Runner_CreateToken_Returns;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Database = Database;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_JournalMode = unknown;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PasskeyRow_PublicKey = Buffer;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PasskeyRow_ValueType = string;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PasskeyRow = {
+  publicKey: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PasskeyRow_PublicKey;
+  valueType: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PasskeyRow_ValueType;
+} | undefined;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_ScopeCountRow_Count = number;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_ScopeCountRow = {
+  count: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_ScopeCountRow_Count;
+} | undefined;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Reopened = State;
+
+export type Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Passkey = Lib_State_Runner_GetPasskey_Returns;
+
+/**
  * Tests - Lib - State - Token State - Applies Token Lifecycle Changes Immediately And Records Last Use.
  *
  * @since 1.0.0
@@ -383,7 +418,7 @@ export type Tests_Lib_State_TokenState_AppliesTokenLifecycleChangesImmediatelyAn
 
 export type Tests_Lib_State_TokenState_AppliesTokenLifecycleChangesImmediatelyAndRecordsLastUse_OtherToken = Lib_State_Runner_CreateToken_Returns;
 
-export type Tests_Lib_State_TokenState_AppliesTokenLifecycleChangesImmediatelyAndRecordsLastUse_Database = DatabaseSync;
+export type Tests_Lib_State_TokenState_AppliesTokenLifecycleChangesImmediatelyAndRecordsLastUse_Database = Database;
 
 /**
  * Tests - Lib - State - Token State - Reports The Scopes Of A Live Token Only.

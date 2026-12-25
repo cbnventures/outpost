@@ -4,9 +4,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-/* eslint-disable-next-line n/no-unsupported-features/node-builtins -- The image's Node.js release ships node:sqlite, but the rule still marks it experimental. */
-import { DatabaseSync } from 'node:sqlite';
 
+import Database from 'better-sqlite3';
 import {
   afterEach,
   describe,
@@ -366,7 +365,7 @@ describe('backup state', () => {
   it('rolls back every section when one imported row fails', () => {
     directory = mkdtempSync(join(tmpdir(), 'outpost-backup-rollback-'));
     const state: Tests_Lib_BackupStateTest_State = new State(directory);
-    const database: Tests_Lib_BackupStateTest_Database = new DatabaseSync(join(directory, 'database', 'outpost.sqlite3'));
+    const database: Tests_Lib_BackupStateTest_Database = new Database(join(directory, 'database', 'outpost.sqlite3'));
 
     state.setRuntimeSettings(currentSettings);
 

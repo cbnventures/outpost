@@ -8,9 +8,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-/* eslint-disable-next-line n/no-unsupported-features/node-builtins -- The image's Node.js release ships node:sqlite, but the rule still marks it experimental. */
-import { DatabaseSync } from 'node:sqlite';
 
+import Database from 'better-sqlite3';
 import { DOCKER_HUB_REGISTRY } from 'outpost-package-registry';
 import {
   afterEach,
@@ -137,6 +136,16 @@ import type {
   Tests_Lib_State_SignInState_TurnsTheAuthenticatorOnWithSingleUseRecoveryCodesAndRejectsReplay_RecoveryCodes,
   Tests_Lib_State_SignInState_TurnsTheAuthenticatorOnWithSingleUseRecoveryCodesAndRejectsReplay_Secret,
   Tests_Lib_State_SignInState_TurnsTheAuthenticatorOnWithSingleUseRecoveryCodesAndRejectsReplay_State,
+  Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Administrator,
+  Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_CreatedToken,
+  Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Database,
+  Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_JournalMode,
+  Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Passkey,
+  Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PasskeyRow,
+  Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PublicKey,
+  Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Reopened,
+  Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_ScopeCountRow,
+  Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_State,
   Tests_Lib_State_TokenState_AppliesTokenLifecycleChangesImmediatelyAndRecordsLastUse_CreatedToken,
   Tests_Lib_State_TokenState_AppliesTokenLifecycleChangesImmediatelyAndRecordsLastUse_Database,
   Tests_Lib_State_TokenState_AppliesTokenLifecycleChangesImmediatelyAndRecordsLastUse_OtherToken,
@@ -936,7 +945,7 @@ describe('sign-in state', () => {
     }
 
     const session: Tests_Lib_State_SignInState_RecordsWhenAndFromWhereASessionWasLastSeen_Session = state.createSession(administrator['id'], '192.168.1.20', 'Fixture browser');
-    const database: Tests_Lib_State_SignInState_RecordsWhenAndFromWhereASessionWasLastSeen_Database = new DatabaseSync(join(getDataDirectory(), 'database', 'outpost.sqlite3'));
+    const database: Tests_Lib_State_SignInState_RecordsWhenAndFromWhereASessionWasLastSeen_Database = new Database(join(getDataDirectory(), 'database', 'outpost.sqlite3'));
 
     Reflect.set(clock, 'value', clock['value'] + (2 * 60 * 1000));
 
@@ -1113,6 +1122,143 @@ describe('sign-in state', () => {
 });
 
 /**
+ * Tests - Lib - State - Sqlite Storage.
+ *
+ * Checks WAL mode, foreign-key cascades, binary passkey key round-trips,
+ * and clean closing against the on-disk database file.
+ *
+ * @since 1.3.3
+ */
+describe('sqlite storage', () => {
+  beforeEach(() => {
+    dataDirectory = mkdtempSync(join(tmpdir(), 'outpost-state-'));
+
+    return;
+  });
+
+  afterEach(() => {
+    rmSync(getDataDirectory(), {
+      force: true,
+      recursive: true,
+    });
+
+    dataDirectory = undefined;
+
+    return;
+  });
+
+  it('keeps WAL mode, binary passkey keys, foreign keys, and clean close', async () => {
+    const state: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_State = await createClaimedState();
+    const administrator: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Administrator = state.getAdministrator();
+
+    if (administrator === undefined) {
+      throw new Error('The setup code did not create the account.');
+    }
+
+    const publicKey: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PublicKey = new Uint8Array([
+      0,
+      1,
+      2,
+      127,
+      128,
+      254,
+      255,
+    ]);
+
+    expect(state.createPasskey(administrator['id'], 'Hardware key', 'outpost.example.net', {
+      backedUp: false,
+      counter: 0,
+      deviceType: 'singleDevice',
+      id: 'binary-passkey',
+      publicKey,
+      transports: ['usb'],
+    })).toBe('created');
+
+    const createdToken: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_CreatedToken = state.createToken({
+      name: 'Backup check',
+      scopes: [
+        'status:read',
+        'updates:run',
+      ],
+    });
+
+    if (createdToken === undefined) {
+      throw new Error('The token was not created.');
+    }
+
+    const database: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Database = new Database(join(getDataDirectory(), 'database', 'outpost.sqlite3'));
+    const journalMode: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_JournalMode = database.pragma('journal_mode', { simple: true });
+
+    expect(journalMode).toBe('wal');
+
+    const passkeyRow: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PasskeyRow = database.prepare('SELECT typeof(public_key) AS valueType, public_key AS publicKey FROM administrator_passkeys WHERE id = ?').get('binary-passkey') as Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_PasskeyRow;
+
+    expect(passkeyRow).toBeDefined();
+
+    if (passkeyRow === undefined) {
+      throw new Error('The passkey row was not stored.');
+    }
+
+    expect(passkeyRow['valueType']).toBe('blob');
+
+    expect(Array.from(passkeyRow['publicKey'])).toEqual([
+      0,
+      1,
+      2,
+      127,
+      128,
+      254,
+      255,
+    ]);
+
+    expect(state.removeToken(createdToken['token']['id'])).toBe('removed');
+
+    const scopeCountRow: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_ScopeCountRow = database.prepare('SELECT COUNT(*) AS count FROM api_token_scopes WHERE token_id = ?').get(createdToken['token']['id']) as Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_ScopeCountRow;
+
+    expect(scopeCountRow).toEqual({ count: 0 });
+
+    database.close();
+
+    state.close();
+
+    expect(() => state.close()).not.toThrow();
+
+    const reopened: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Reopened = new State(getDataDirectory());
+    const passkey: Tests_Lib_State_SqliteStorage_KeepsWalModeBinaryPasskeyKeysForeignKeysAndCleanClose_Passkey = reopened.getPasskey('binary-passkey');
+
+    expect(passkey).toBeDefined();
+
+    if (passkey === undefined) {
+      throw new Error('The passkey was not persisted.');
+    }
+
+    expect(passkey['publicKey']).toBeInstanceOf(Uint8Array);
+
+    expect(Buffer.isBuffer(passkey['publicKey'])).toBe(false);
+
+    expect(passkey['publicKey'].byteOffset).toBe(0);
+
+    expect(passkey['publicKey'].buffer.byteLength).toBe(7);
+
+    expect(Array.from(passkey['publicKey'])).toEqual([
+      0,
+      1,
+      2,
+      127,
+      128,
+      254,
+      255,
+    ]);
+
+    reopened.close();
+
+    return;
+  });
+
+  return;
+});
+
+/**
  * Tests - Lib - State - Token State.
  *
  * Checks the token lifecycle, newest-first order, last-use times, that only
@@ -1205,7 +1351,7 @@ describe('token state', () => {
       'Home Assistant',
     ]);
 
-    const database: Tests_Lib_State_TokenState_AppliesTokenLifecycleChangesImmediatelyAndRecordsLastUse_Database = new DatabaseSync(join(getDataDirectory(), 'database', 'outpost.sqlite3'));
+    const database: Tests_Lib_State_TokenState_AppliesTokenLifecycleChangesImmediatelyAndRecordsLastUse_Database = new Database(join(getDataDirectory(), 'database', 'outpost.sqlite3'));
 
     database.prepare('UPDATE api_tokens SET created_at = ? WHERE id = ?').run('2099-01-01T00:00:00.000Z', tokenId);
 
@@ -1753,7 +1899,7 @@ describe('registry sign-ins', () => {
     state.close();
 
     // Put the database back the way version 3 left it, with one notice waiting.
-    const database: Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Database = new DatabaseSync(join(getDataDirectory(), 'database', 'outpost.sqlite3'));
+    const database: Tests_Lib_State_RegistrySignIns_KeepsEarlierNoticesWhenAnOlderDatabaseGainsSignIns_Database = new Database(join(getDataDirectory(), 'database', 'outpost.sqlite3'));
 
     database.exec([
       'DROP TABLE removed_secrets;',
