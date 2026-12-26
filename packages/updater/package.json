@@ -1,6 +1,6 @@
 {
   "name": "outpost-package-updater",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "license": "MIT",
   "exports": {
     ".": {
@@ -32,7 +32,7 @@
     "outpost-package-registry": "file:../registry"
   },
   "devDependencies": {
-    "@cbnventures/nova": "0.70.1",
+    "@cbnventures/nova": "0.70.2",
     "@types/node": "24.9.1",
     "@vitest/coverage-v8": "4.1.12",
     "eslint": "9.39.5",
