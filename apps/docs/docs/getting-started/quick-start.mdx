@@ -26,32 +26,9 @@ Start Outpost next to your other containers and let it check them for new images
 - **Docker socket** — Outpost talks to Docker through `/var/run/docker.sock`, which you mount into the container.
 - **A user ID and group ID** — Outpost runs as `PUID` and `PGID` (both `1000` by default and each from `1` through `60000`) and joins the socket's group on its own. The container starts as root so s6 can prepare state and drop the server to those IDs.
 
-## Pick an Image
-
-Each release publishes the same multi-platform image to both registries:
-
-- `cbnventures/outpost` on [Docker Hub](https://hub.docker.com/r/cbnventures/outpost)
-- `ghcr.io/cbnventures/outpost` on the GitHub Container Registry
-
-Use either registry for a released image. To try an unpublished working copy, build it from source with the repository's own `compose.yml`, as shown below.
-
-### Build From Source
-
-Clone the repository and let Docker Compose build and start Outpost from its `compose.yml`:
-
-```bash
-git clone https://github.com/cbnventures/outpost.git
-cd outpost
-
-# Build the image and start Outpost in the background.
-docker compose up --build --detach
-```
-
-The image is built and tagged `cbnventures/outpost:latest` on your host, and Outpost starts with the settings in that `compose.yml`, which reads overrides such as `TZ` from a `.env` file next to it. Skip ahead to [Check That It Started](/docs/getting-started/quick-start/#check-that-it-started), and run `docker compose logs outpost` from the clone wherever this page uses `docker logs outpost`.
-
-Outpost skips this image as locally built, so it doesn't update itself. On Docker 28 or older with the containerd image store, Docker doesn't record that the image was built here, so once a release is published Outpost could replace your build with it; label the container `io.cbnventures.outpost.enable=false` to keep it.
-
 ## Start Outpost
+
+Pull and run the prebuilt multi-platform image (`cbnventures/outpost:latest`) from [Docker Hub](https://hub.docker.com/r/cbnventures/outpost) (also mirrored at `ghcr.io/cbnventures/outpost:latest` on the GitHub Container Registry):
 
 <Tabs groupId="deployment-method">
   <TabItem value="compose" label="Docker Compose" default>
@@ -81,23 +58,24 @@ Outpost skips this image as locally built, so it doesn't update itself. On Docke
     ```
 
     ```bash
-    docker compose up --detach
+    docker compose up -d
     ```
 
   </TabItem>
   <TabItem value="docker-run" label="docker run">
 
     ```bash
-    docker run --detach \
+    docker run \
+      -d \
       --name outpost \
       --restart always \
-      --env PGID=1000 \
-      --env PUID=1000 \
-      --env TZ=America/New_York \
+      --network host \
       --user 0:0 \
-      --net=host \
-      --volume /var/run/docker.sock:/var/run/docker.sock \
-      --volume outpost-data:/config \
+      -e PGID=1000 \
+      -e PUID=1000 \
+      -e TZ=America/New_York \
+      -v /var/run/docker.sock:/var/run/docker.sock \
+      -v outpost-data:/config \
       cbnventures/outpost:latest
     ```
 
