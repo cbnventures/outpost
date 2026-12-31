@@ -29,7 +29,7 @@
     "node": "^22 || ^24 || ^26"
   },
   "dependencies": {
-    "@cbnventures/nova": "0.70.2",
+    "@cbnventures/nova": "0.71.1",
     "@simplewebauthn/server": "14.0.3",
     "better-sqlite3": "13.2.0",
     "croner": "9.1.0",
