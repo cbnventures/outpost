@@ -1,5 +1,11 @@
 # outpost-app-server
 
+## 1.3.5 - 2027-01-01
+
+### UPDATED
+- Nova and Docusaurus preset to 0.71.1, regenerating the publish workflow and refreshing Docker workspace manifests.
+- Documentation for Docker Hub installs and host networking.
+
 ## 1.3.4 - 2026-12-26
 
 ### UPDATED
