@@ -1,6 +1,6 @@
 {
   "name": "outpost-app-server",
-  "version": "1.3.5",
+  "version": "1.3.6",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -29,7 +29,7 @@
     "node": "^22 || ^24 || ^26"
   },
   "dependencies": {
-    "@cbnventures/nova": "0.71.1",
+    "@cbnventures/nova": "0.71.2",
     "@simplewebauthn/server": "14.0.3",
     "better-sqlite3": "13.2.0",
     "croner": "9.1.0",
@@ -59,7 +59,7 @@
     "shx": "0.4.0",
     "tsx": "4.19.4",
     "typescript": "6.0.3",
-    "vite": "8.3.5",
+    "vite": "8.4.6",
     "vitest": "4.1.12"
   }
 }

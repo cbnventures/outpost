@@ -1,5 +1,9 @@
 # outpost-package-updater
 
+## 1.3.6 - 2027-01-02
+
+No changes.
+
 ## 1.3.5 - 2027-01-01
 
 No changes.

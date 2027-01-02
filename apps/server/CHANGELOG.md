@@ -1,5 +1,10 @@
 # outpost-app-server
 
+## 1.3.6 - 2027-01-02
+
+### UPDATED
+- Nova and Docusaurus preset to 0.71.2, Vite to 8.4.6, and refreshed Docker workspace manifests.
+
 ## 1.3.5 - 2027-01-01
 
 ### UPDATED

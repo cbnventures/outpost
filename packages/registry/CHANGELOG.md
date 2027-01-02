@@ -1,5 +1,10 @@
 # outpost-package-registry
 
+## 1.3.6 - 2027-01-02
+
+### FIXED
+- Remote registry digest lookups now time out after 15 seconds, block HTTP redirects on manifest and token requests, refuse cross-host local or IP token realms, and forward saved registry credentials only to the registry's own host or a trusted sibling domain.
+
 ## 1.3.5 - 2027-01-01
 
 No changes.
